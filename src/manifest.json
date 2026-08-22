@@ -1,0 +1,42 @@
+{
+  "manifest_version": 2,
+  "name": "白い熊 Media",
+  "short_name": "白い熊 Media",
+  "version": "1.0.1.1",
+  "description": "Lists the images and videos on the page and opens the one you pick in a new tab, where you decide whether to keep it — for 白い熊 火狐 on the desktop and on Android.",
+  "author": "白い熊",
+  "homepage_url": "https://github.com/ShiroiKuma0/shiroikuma-kako-media",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "64": "icons/icon64.png",
+    "128": "icons/icon128.png"
+  },
+  "browser_action": {
+    "default_popup": "popup.html",
+    "default_title": "白い熊 Media",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "19": "icons/icon19.png",
+      "32": "icons/icon32.png",
+      "38": "icons/icon38.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "permissions": [
+    "activeTab"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "media@shiroikuma",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}

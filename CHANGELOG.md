@@ -1,0 +1,50 @@
+# Changelog
+
+Upstream published no changelog and no release notes — its single version was uploaded once and
+never described. Everything below is therefore ours.
+
+## 1.0.1.1
+
+The first build of the fork, off *Media Downloader* 1.0.
+
+### Identity
+
+- Add-on ID is `media@shiroikuma`, so this installs beside the original rather than replacing it.
+- Named **白い熊 Media**, author 白い熊, homepage this repository.
+- `homepage_url` and a footer link in the popup point at the repository; upstream carried no links
+  at all.
+
+### Icon
+
+- A black-and-yellow icon measured off upstream's 48×48 raster, which is too small and too
+  gradient-heavy for potrace: upstream's circle and play triangle drawn as an open 2-unit line in
+  `#FFFF00` on `#000000`.
+- Upstream's download badge, concentric rings and inner rounded square are dropped — they carry no
+  meaning and turn the 16 px toolbar icon to mud in two colours.
+- Seven assets (16/19/32/38/48/64/128) regenerate from `graphics/icon.svg` via
+  `graphics/make-icons.py`. Upstream shipped one 48 px PNG and declared only that size.
+
+### Paint
+
+- The popup is repainted black-on-yellow outright, replacing upstream's grey-on-off-white sheet
+  rather than overriding it.
+- `color-scheme: dark`, so the button and the scrollbar come up dark instead of light-on-black.
+- Long media URLs wrap instead of widening the popup, and the list scrolls past 320 px.
+
+### Manifest
+
+- `browser_specific_settings.gecko_android` declared, so the popup opens from the toolbar on
+  Android as it does on the desktop.
+- `data_collection_permissions: {required: ["none"]}` declared — the add-on collects nothing — with
+  `strict_min_version` raised to 140.0 desktop / 142.0 Android, the versions that understand the
+  key. `web-ext lint` is clean: 0 errors, 0 warnings, 0 notices.
+- Upstream's `host_permissions` for `*://*.facebook.com/*` and `*://*.fbcdn.net/*` removed: the key
+  does not exist in manifest v2, so the grants were never live, and no code referenced them.
+- `<meta charset="utf-8">` and `lang` added to the popup; without the charset the name renders as
+  mojibake.
+
+### Behaviour
+
+- Unchanged. `popup.js` is byte-for-byte upstream's: scan the page, list every `<img>` and
+  `<video>` `src`, open the one you click in a new tab. Opening rather than downloading is the
+  point of the add-on and is kept deliberately.

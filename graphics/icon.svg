@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  白い熊 Media — the fork's icon master.
+
+  Nothing here is freehand. Upstream's add-on ships no vector master, only a single blurred
+  48x48 `icon.png` built out of gradients, which potrace cannot lift a clean outline from —
+  so every shape below is *measured* off that raster instead of traced from it, and the
+  measurement is recorded beside it.
+
+  Upstream's subject is kept: its circle, and the play triangle inside it. Both are drawn as
+  outline only — stroked, never filled — in the house palette of pure yellow on black, the
+  treatment `shiroikuma-kuchusen` gives its launcher icon.
+
+  Dropped on purpose, at 白い熊's direction: upstream's small download badge, and its
+  concentric purple rings and inner rounded square. The rings and the square carry no meaning
+  and turn the 16px toolbar icon into mud in two colours; the badge went with them so the one
+  remaining subject could be drawn open.
+
+  Stroke weight is 2 units on a 48 unit viewBox — 白い熊's choice out of 3.0 / 2.5 / 2.0 shown
+  at true 1:1. It is the line the icon is *for*: at 128px and above it is the whole character
+  of the thing. Know what it costs at the other end — 2 units is 0.67px at the 16px toolbar
+  size, so that render antialiases to a dimmed olive rather than full-strength yellow, and
+  32px is the first size where the ring comes up clean. This is the trade
+  `shiroikuma-kako-yomitan` refused when it rejected a hollow glyph, but its ink was a 2px-tall
+  character bar with no room at all; a ring and a triangle at this diameter degrade gracefully
+  instead of closing up.
+
+  The palette below is rewritten per state by graphics/make-icons.py, which renders this into
+  every size the manifest declares. Editing the colours here changes only how the file looks
+  in a browser or an editor; the shipped PNGs come from the script.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <style id="palette">
+    .tile { fill: #000000; }
+    .ink  { fill: none; stroke: #FFFF00; stroke-width: 2; stroke-linejoin: round; }
+  </style>
+
+  <!-- the rounded tile: upstream's outer square, whose flat top runs x=5..42 at y=0 -> r=5.5 -->
+  <rect   class="tile" x="0" y="0" width="48" height="48" rx="5.5" ry="5.5"/>
+
+  <!-- the ring: upstream's big circle, bbox x 2..44 / y 2..46, re-centred on the tile now that
+       the badge that skewed it to the lower right is gone; r pulled in to seat the stroke -->
+  <circle class="ink"  cx="24" cy="24" r="18"/>
+
+  <!-- the play triangle: upstream's gold shape, x 20..31 / y 17..30, w:h = 0.77, scaled to the
+       ring and optically centred in it (centroid x 23.5 against the ring's 24) -->
+  <path   class="ink"  d="M 19.2,15.4 L 32.2,24 L 19.2,32.6 Z"/>
+</svg>

@@ -1,0 +1,7 @@
+.DS_Store
+*~
+
+# shiroikuma fork
+amo.properties
+web-ext-artifacts/
+.scratch/
