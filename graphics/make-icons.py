@@ -38,9 +38,9 @@ PREVIEW = 512
 MASTER = (HERE / "icon.svg").read_text()
 RX_PALETTE = re.compile(r'(<style id="palette">).*?(</style>)', re.S)
 
-# The line is 2 units on a 48 unit viewBox — 白い熊's choice. Below 32px that is sub-pixel
-# and antialiases toward olive, which is the accepted cost of an open icon; see icon.svg.
-STROKE = 2
+# The line is 4 units on a 48 unit viewBox — 白い熊's choice, the heaviest open line that still
+# leaves the triangle's interior open at 16px. See icon.svg for what 5.0 and 2.0 cost.
+STROKE = 4
 
 
 def palette(tile, ink, stroke):

@@ -16,14 +16,12 @@
   and turn the 16px toolbar icon into mud in two colours; the badge went with them so the one
   remaining subject could be drawn open.
 
-  Stroke weight is 2 units on a 48 unit viewBox — 白い熊's choice out of 3.0 / 2.5 / 2.0 shown
-  at true 1:1. It is the line the icon is *for*: at 128px and above it is the whole character
-  of the thing. Know what it costs at the other end — 2 units is 0.67px at the 16px toolbar
-  size, so that render antialiases to a dimmed olive rather than full-strength yellow, and
-  32px is the first size where the ring comes up clean. This is the trade
-  `shiroikuma-kako-yomitan` refused when it rejected a hollow glyph, but its ink was a 2px-tall
-  character bar with no room at all; a ring and a triangle at this diameter degrade gracefully
-  instead of closing up.
+  Stroke weight is 4 units on a 48 unit viewBox — 白い熊's choice, the heaviest of the open
+  lines drawn. That is 1.33px at the 16px toolbar size, which is the point of it: the line
+  survives the smallest render at close to full-strength yellow instead of antialiasing toward
+  olive, as 2.5 and 2.0 do. It is also the ceiling — measured at 5.0, the triangle's interior
+  closes into a blob at 16 and 32px, which is the failure `shiroikuma-kako-yomitan` predicted
+  when it rejected a hollow glyph outright.
 
   The palette below is rewritten per state by graphics/make-icons.py, which renders this into
   every size the manifest declares. Editing the colours here changes only how the file looks
@@ -32,7 +30,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <style id="palette">
     .tile { fill: #000000; }
-    .ink  { fill: none; stroke: #FFFF00; stroke-width: 2; stroke-linejoin: round; }
+    .ink  { fill: none; stroke: #FFFF00; stroke-width: 4; stroke-linejoin: round; }
   </style>
 
   <!-- the rounded tile: upstream's outer square, whose flat top runs x=5..42 at y=0 -> r=5.5 -->

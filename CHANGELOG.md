@@ -3,7 +3,7 @@
 Upstream published no changelog and no release notes — its single version was uploaded once and
 never described. Everything below is therefore ours.
 
-## 1.0.1.1
+## 1.0.1.2
 
 The first build of the fork, off *Media Downloader* 1.0.
 
@@ -17,8 +17,9 @@ The first build of the fork, off *Media Downloader* 1.0.
 ### Icon
 
 - A black-and-yellow icon measured off upstream's 48×48 raster, which is too small and too
-  gradient-heavy for potrace: upstream's circle and play triangle drawn as an open 2-unit line in
-  `#FFFF00` on `#000000`.
+  gradient-heavy for potrace: upstream's circle and play triangle drawn as an open 4-unit line in
+  `#FFFF00` on `#000000` — the heaviest open line that still leaves the triangle's interior open
+  at 16 px.
 - Upstream's download badge, concentric rings and inner rounded square are dropped — they carry no
   meaning and turn the 16 px toolbar icon to mud in two colours.
 - Seven assets (16/19/32/38/48/64/128) regenerate from `graphics/icon.svg` via
