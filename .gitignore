@@ -5,3 +5,6 @@
 amo.properties
 web-ext-artifacts/
 .scratch/
+
+# web-ext leaves an AMO upload token here after a signing run
+src/.amo-upload-uuid
