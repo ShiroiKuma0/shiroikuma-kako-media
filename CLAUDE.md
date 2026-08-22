@@ -92,12 +92,10 @@ worst-first (`label=240`, `720`, `original selected`) and download menus do the 
 match" reliably picks the worst copy. `rank()` scores the basename: `source`/`original` = 1000000,
 a 3-4 digit `NNNp` marker = that number, unlabelled = 0, `blob:` = -1.
 
-**OPEN QUESTION — biggest, or the one the player is set to?** 白い熊 asked for the big file
-("it's big") but also said the popup should show "the latest", explaining that these players let
-you pick a resolution. Those coincide when the picker is set to original and diverge otherwise.
-The build ranks by *size*; if 白い熊 wants the *selected* rendition instead, the signal is the
-`selected` attribute on a `<source>`, or its `label` matched against the download links' basenames
-(`original` -> `_source.mp4`, `720` -> `_720p.mp4`). Ask before changing it.
+**Largest, never the rendition the player is set to — settled 2026-08-22.** These players let you
+pick a resolution, so "biggest available" and "currently selected" are different answers. 白い熊
+chose **biggest**: you watch at 720p to save bandwidth but you keep the source file. Do not switch
+to the `selected` attribute or a `label`-matched download link; the question was asked and closed.
 
 **A `<video>` often knows nothing about its own URL.** Video.js and friends leave `src` null and
 their `<source>` children src-less until play is pressed, with the real file on an `<a href>`
