@@ -3,7 +3,7 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
-## 白い熊 Media 1.0.1.10 — 2026-08-22
+## 白い熊 Media 1.0.1.11 — 2026-08-22
 
 ### Streamed video can be saved
 

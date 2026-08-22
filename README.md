@@ -9,7 +9,7 @@
 A personal fork of *Media Downloader*, a small add-on Mozilla has since removed from
 addons.mozilla.org, carrying its own add-on ID and its own black-and-yellow identity.
 
-📥 **Latest release: [`1.0.1.9`](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases/latest)**
+📥 **Latest release: [`1.0.1.11`](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases/latest)**
 — a Mozilla-signed `.xpi` that installs in any Firefox, including stock release builds.
 [All releases »](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases)
 

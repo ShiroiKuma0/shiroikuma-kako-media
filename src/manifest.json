@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "白い熊 Media",
   "short_name": "白い熊 Media",
-  "version": "1.0.1.10",
+  "version": "1.0.1.11",
   "description": "Lists the images and videos on the page and opens the one you pick in a new tab, where you decide whether to keep it — for 白い熊 火狐 on the desktop and on Android.",
   "author": "白い熊",
   "homepage_url": "https://github.com/ShiroiKuma0/shiroikuma-kako-media",
