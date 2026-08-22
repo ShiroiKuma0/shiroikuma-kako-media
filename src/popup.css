@@ -27,38 +27,14 @@ h1 {
   color: var(--ink);
 }
 
-h2 {
-  font-size: 13px;
-  font-weight: normal;
-  text-align: left;
-  margin: 0 0 6px;
+/* the scan runs on open, so this line is the whole of the chrome: "Scanning...", then the
+   count, or why there is nothing to show */
+#status {
+  margin: 0 0 12px;
   color: var(--dim);
 }
 
-p {
-  margin: 0 0 14px;
-  color: var(--ink);
-}
-
-button {
-  font: inherit;
-  padding: 8px 18px;
-  cursor: pointer;
-  background-color: var(--ground);
-  color: var(--ink);
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-}
-
-button:hover,
-button:focus-visible {
-  background-color: var(--ink);
-  color: var(--ground);
-  outline: none;
-}
-
 #mediaList {
-  margin-top: 16px;
   display: none;
 }
 
@@ -66,7 +42,7 @@ button:focus-visible {
   list-style: none;
   padding: 0;
   margin: 0;
-  max-height: 320px;
+  max-height: 480px;
   overflow-y: auto;
 }
 

@@ -42,7 +42,7 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | Path                     | What                                                                    |
 | ------------------------ | ----------------------------------------------------------------------- |
 | `src/manifest.json`      | the real manifest; the build stamps `version` into it                   |
-| `src/popup.html/.js/.css`| the whole add-on. `popup.js` is still byte-for-byte upstream's          |
+| `src/popup.html/.js/.css`| the whole add-on                                                        |
 | `src/icons/icon*.png`    | generated — never hand-edit                                             |
 | `graphics/icon.svg`      | the icon master, with every coordinate's provenance in its header       |
 | `graphics/make-icons.py` | regenerates `src/icons/` and `graphics/icon-512.png`. Needs `rsvg-convert` |
@@ -61,7 +61,7 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | Android                 | `gecko_android.strict_min_version` declared so the toolbar popup works on Android  |
 | Data collection         | `data_collection_permissions: {required: ["none"]}`; min versions 140 / 142        |
 | Removed                 | upstream's `host_permissions` — an MV3 key in an MV2 manifest, always inert        |
-| Behaviour               | **unchanged so far**                                                                |
+| Behaviour               | scans on open, newest first; no button, no alert (see below)                       |
 
 ## Behaviour that must not be "fixed"
 
@@ -73,13 +73,19 @@ unless 白い熊 asks for one.
 **Only `<img>` and `<video>` are collected.** That is also wanted. The open work is that some videos
 are *missed* — widen the detection, do not widen the scope.
 
-## Open threads (development not yet started)
+**Newest first, and no button.** The popup scans on open and reverses the list. Both are explicit
+requirements: 白い熊 does not want to press anything, and does not want to scroll to reach what was
+just on screen. Do not reintroduce a scan button or restore document order.
 
-1. **Order is wrong.** The list comes out in DOM/load order, so the image or video 白い熊 just
-   clicked lands at the **bottom**. Wanted: exactly reversed — click a video, open the popup, and
-   that video is at the **top**.
-2. **Some videos are missed.** Only `el.src || el.currentSrc` is read, so `<source>` children,
-   `srcset`, and anything fed by blob/HLS never appear.
+## Open threads
+
+1. **Some videos are missed.** Only `el.src || el.currentSrc` is read, so `<source>` children,
+   `srcset`, and anything fed by blob/HLS never appear. This is the next piece of work.
+2. **"Newest" is document order reversed, not click order.** `querySelectorAll` walks the DOM, so
+   reversing surfaces whatever sits *last in the document* — which is the right answer for a feed
+   that appends as it scrolls, but not necessarily the item 白い熊 actually clicked if that item
+   was mid-page. Pinning the genuinely-clicked element would need a content script recording it
+   before the popup opens; not built, and not asked for.
 
 ## Building
 

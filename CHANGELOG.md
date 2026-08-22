@@ -3,7 +3,7 @@
 Upstream published no changelog and no release notes — its single version was uploaded once and
 never described. Everything below is therefore ours.
 
-## 1.0.1.2
+## 1.0.1.3
 
 The first build of the fork, off *Media Downloader* 1.0.
 
@@ -46,6 +46,19 @@ The first build of the fork, off *Media Downloader* 1.0.
 
 ### Behaviour
 
-- Unchanged. `popup.js` is byte-for-byte upstream's: scan the page, list every `<img>` and
-  `<video>` `src`, open the one you click in a new tab. Opening rather than downloading is the
-  point of the add-on and is kept deliberately.
+- **Newest first.** Upstream listed media in document order, which put whatever loaded last at the
+  bottom — the wrong end for a feed, where the thing you just looked at is the thing you want. The
+  list is now reversed.
+- **No button.** Upstream opened to a *Scan for Media* button and did nothing until it was pressed.
+  The popup now scans the moment it opens and shows the list directly; the button, and the heading
+  above the list, are gone. With nothing above it the list starts higher and holds 480 px before it
+  scrolls at all.
+- **A status line instead of an alert.** Upstream raised a modal `alert()` when a page had no
+  media, which auto-scanning would have fired on every barren page. The popup says it inline,
+  along with the item count when there is something to show.
+- **Privileged pages report instead of throwing.** `about:*`, `addons.mozilla.org` and
+  `view-source:` refuse injection; upstream would have thrown on the undefined result, which never
+  happened before because scanning was behind a button.
+- **The `download` attribute is dropped from each link.** Opening the media in a tab is the whole
+  point, and that attribute quietly defeats it for same-origin media — the browser saves the file
+  instead of opening it. Cross-origin it was already ignored.
