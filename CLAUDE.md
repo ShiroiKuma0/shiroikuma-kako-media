@@ -87,17 +87,22 @@ count off. Re-measure after touching either: the render reports `chrome=… list
 black. It is for borders and disabled controls. Secondary *text* uses `--muted` (`#BFBF00`). 白い熊
 called the original unreadable, and it was.
 
+**A `<video>` often knows nothing about its own URL.** Video.js and friends leave `src` null and
+their `<source>` children src-less until play is pressed, with the real file on an `<a href>`
+beside the player — that was the case 白い熊 hit, where both videos vanished entirely. `linkNear`
+walks up four containers for a link with a video extension. Do not "simplify" it away.
+
 **The filename is never elided.** `.path .head` is the only part that shrinks (`flex: 0 1 auto`);
 `.path .name` is `flex: 0 0 auto`. Giving the name any shrink factor truncates the extension, which
 is the one thing the line exists to show. `text-align: right` on the head does nothing about the
 character-boundary gap before the name, and `direction: rtl` closes it only by discarding the
 domain — both were tried.
 
-**137px is a derived number, not a taste.** Firefox caps a popup at 600px; chrome takes 138, so the
-list gets 462, and a row is the thumbnail plus 48px of furniture. 137 makes a row 185px and
-462 / 185 = 2.50 — the third row cut exactly in half, which is what tells 白い熊 the list scrolls.
-`--thumb-h` in `src/popup.css` carries it and the README holds the table. Changing it silently
-breaks the one thing 白い熊 asked for by number.
+**121px is a derived number, not a taste.** Firefox caps a popup at 600px; chrome takes 167, so the
+list gets 433, and a row is the thumbnail plus 52px of furniture. 121 makes a row 173px and
+433 / 173 = 2.50 — the third row cut exactly in half, which is what tells 白い熊 the list scrolls.
+`--thumb-h` in `src/popup.css` carries it and the README holds the table. **Any font-size change
+moves the chrome and invalidates it** — re-solve as `(600 - chrome) / 2.5 - 52` and re-measure.
 
 ## Open threads
 

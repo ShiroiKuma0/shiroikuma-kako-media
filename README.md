@@ -24,28 +24,29 @@ just looking at is at the top rather than buried at the bottom.
 Each row carries a **download** pill under its thumbnail. Clicking the thumbnail itself still opens
 the media full size in a new tab, for when the preview is not enough to judge by.
 
-Beside each thumbnail sits the kind and pixel dimensions, and the URL on a single line elided in the
-middle — the **filename is never truncated**, because that is the part worth reading; the full URL
-is on hover. A **largest** button at the top right re-sorts biggest to smallest by pixel area, and
-back to newest again.
+Beside each thumbnail the URL fills the column rather than being crushed onto one line: the kind
+and pixel dimensions in full yellow, then the site it came from, then the **whole filename** after
+a `.../`, wrapped over as many lines as it needs, then whatever of the signed-CDN query tail still
+fits before the column runs out. A **largest** button at the top right re-sorts biggest to smallest
+by pixel area, and back to newest again.
 
 ### Layout
 
 The row height is not a taste decision. Firefox caps a popup at **600 px**; the title, status line,
-footer and padding take **138**, leaving **462** for the list. A row is the thumbnail plus 48 px of
+footer and padding take **167**, leaving **433** for the list. A row is the thumbnail plus 52 px of
 fixed furniture, so the thumbnail size decides how much you see before scrolling:
 
 | Thumbnail | Row | Rows visible |
 | --------: | --: | -----------: |
-| 64 px | 112 px | 4.13 |
-| 120 px | 168 px | 2.75 |
-| **137 px** | **185 px** | **2.50** |
-| 160 px | 208 px | 2.22 |
-| 180 px | 228 px | 2.03 |
+| 64 px | 116 px | 3.73 |
+| 100 px | 152 px | 2.85 |
+| **121 px** | **173 px** | **2.50** |
+| 140 px | 192 px | 2.26 |
+| 160 px | 212 px | 2.04 |
 
-137 px is the size at which the third row is cut exactly in half — big enough to judge by, and
+121 px is the size at which the third row is cut exactly in half — big enough to judge by, and
 self-evidently scrollable without a scrollbar having to argue the point. `--thumb-h` in
-`src/popup.css` is that number; changing it moves everything in this table.
+`src/popup.css` is that number; changing it, **or any font size**, moves everything in this table.
 
 ### Permissions
 

@@ -3,6 +3,34 @@
 Upstream published no changelog and no release notes — its single version was uploaded once and
 never described. Everything below is therefore ours.
 
+## 1.0.1.6
+
+### Videos whose element knows nothing about them
+
+- **A `<video>` whose URL is on a sibling download link is now found.** Video.js and every other
+  lazy player leave `src` null, `currentSrc` empty and their `<source>` children with **no `src`
+  at all** until playback starts, hanging the real file on an `<a href>` beside the player. Both
+  videos on a message page using such a player were being dropped outright; the scan now walks up to four
+  containers looking for a link with a video extension. Their base64 `poster` gives the thumbnail
+  with no network at all.
+- **A real URL always beats a `blob:` one**, whatever order the candidates came in.
+- **An `<img>` wrapped in a link to an image** offers that link as a candidate — a thumbnail
+  linking its own full-size copy is the common case.
+
+### Legibility
+
+- Every font size is **×1.5**.
+- The kind and pixel dimensions are full `#FFFF00`; the URL beneath is `--muted`.
+- The URL now **fills the column** beside the thumbnail instead of being crushed onto one line:
+  the origin on the first line, the whole filename after a `.../` wrapped over as many lines as it
+  takes, then as much of the query tail as still fits, in `--dim` because none of it is worth
+  reading. The tail is `word-break: break-all` so every line is packed — the browser would
+  otherwise spend a whole line on the two characters before `?`.
+- The column is clipped to the height of the thumbnail column, so none of this can grow a row.
+- Bigger fonts move the chrome from 138 px to **167**, leaving **433** for the list, so `--thumb-h`
+  is re-solved to **121 px** to keep the third row cut exactly in half. Popup width 600 px, so a
+  long filename no longer orphans its last character.
+
 ## 1.0.1.5
 
 - **Secondary text is readable.** It was drawn in `#666600`, the tone the sister modules use for a

@@ -41,10 +41,45 @@ const SCAN = `
       return best;
     };
 
+    // A blob: URL belongs to the page's origin and is worthless to us, so any real URL beats
+    // one — even a lower-priority candidate. Only fall back to the blob if nothing else exists.
     const first = (list) => {
+      let blob = null;
       for (let i = 0; i < list.length; i++) {
         const a = abs(list[i]);
-        if (a) { return a; }
+        if (!a) { continue; }
+        if (a.slice(0, 5) !== "blob:") { return a; }
+        if (!blob) { blob = a; }
+      }
+      return blob;
+    };
+
+    const VIDEO_EXT = ["mp4", "webm", "m4v", "mov", "mkv", "avi", "ogv"];
+    const IMAGE_EXT = ["jpg", "jpeg", "png", "gif", "webp", "avif", "bmp"];
+
+    // No regex: this snippet lives inside a template literal, where a backslash would be eaten.
+    const extOf = (u) => {
+      if (!u) { return ""; }
+      const q = u.indexOf("?");
+      const bare = q === -1 ? u : u.slice(0, q);
+      const dot = bare.lastIndexOf(".");
+      const slash = bare.lastIndexOf("/");
+      return dot > slash ? bare.slice(dot + 1).toLowerCase() : "";
+    };
+
+    // A Video.js player — and every other lazy one — leaves its <source> elements with no src
+    // until playback starts, and hangs the real file on a download link beside the player. The
+    // element itself therefore knows nothing. Walk up a few containers looking for that link.
+    const linkNear = (el, wanted) => {
+      let node = el;
+      for (let up = 0; up < 4; up++) {
+        node = node.parentElement;
+        if (!node) { return null; }
+        const links = node.querySelectorAll("a[href]");
+        for (let i = 0; i < links.length; i++) {
+          const href = links[i].getAttribute("href");
+          if (href && wanted.indexOf(extOf(href)) !== -1) { return href; }
+        }
       }
       return null;
     };
@@ -83,6 +118,11 @@ const SCAN = `
           });
         }
         candidates.push(fromSrcset(el.getAttribute("srcset")));
+        // a thumbnail wrapped in a link to an image is nearly always linking its full-size self
+        const wrap = el.closest("a[href]");
+        if (wrap && IMAGE_EXT.indexOf(extOf(wrap.getAttribute("href"))) !== -1) {
+          candidates.push(wrap.getAttribute("href"));
+        }
         candidates.push(el.currentSrc);
         candidates.push(el.getAttribute("src"));
         const url = first(candidates);
@@ -98,6 +138,7 @@ const SCAN = `
         el.querySelectorAll("source").forEach((s) => { candidates.push(s.getAttribute("src")); });
         candidates.push(el.getAttribute("src"));
         candidates.push(el.currentSrc);
+        candidates.push(linkNear(el, VIDEO_EXT));
         const url = first(candidates);
         if (url && !seen.has(url)) {
           seen.add(url);
@@ -128,15 +169,26 @@ const sortButton = document.getElementById("sort");
 const mediaListContainer = document.getElementById("mediaList");
 const mediaItems = document.getElementById("mediaItems");
 
-// A URL split for display: everything up to the last slash, and the filename itself. The head is
-// the part allowed to be elided; the filename is what 白い熊 actually reads, so it stays whole.
+// A URL split into the three things worth telling apart: where it came from, what it is called,
+// and the signed-CDN tail that is pure noise. They are shown in that order and given decreasing
+// weight, so the filename — the only part usually worth reading — sits in the middle where the
+// eye lands.
 const splitUrl = (url) => {
   const q = url.indexOf("?");
   const bare = q === -1 ? url : url.slice(0, q);
+  const query = q === -1 ? "" : url.slice(q);
   const cut = bare.lastIndexOf("/") + 1;
   let name = bare.slice(cut);
   try { name = decodeURIComponent(name); } catch (e) { /* leave it percent-encoded */ }
-  return { head: bare.slice(0, cut), name: name || bare };
+
+  // scheme://host, without the path — enough to say which site this came from
+  let origin = bare.slice(0, cut);
+  const sep = bare.indexOf("://");
+  if (sep !== -1) {
+    const hostEnd = bare.indexOf("/", sep + 3);
+    origin = hostEnd === -1 ? bare : bare.slice(0, hostEnd);
+  }
+  return { origin: origin, name: name || bare, query: query };
 };
 
 // The basename of the URL's path, if it is usable as a filename. Firefox rejects a download
@@ -234,20 +286,29 @@ const buildRow = (item) => {
     meta.appendChild(size);
   }
 
-  // One line, never a paragraph: the head is elided from its end and the filename is kept whole,
-  // so the column stays inside the thumbnail's height instead of pushing the row taller.
+  // The URL fills the column beside the thumbnail rather than being crushed onto one line: the
+  // origin on the first line, then the whole filename wrapped over as many lines as it needs,
+  // then whatever query tail still fits. The column is clipped to the height of the thumbnail
+  // column, so nothing here can make a row taller.
   const parts = splitUrl(item.url);
-  const path = document.createElement("span");
-  path.className = "path";
-  path.title = item.url;
-  const headSpan = document.createElement("span");
-  headSpan.className = "head";
-  headSpan.textContent = parts.head;
-  const nameSpan = document.createElement("span");
-  nameSpan.className = "name";
-  nameSpan.textContent = parts.name;
-  path.append(headSpan, nameSpan);
-  meta.appendChild(path);
+  meta.title = item.url;
+
+  const origin = document.createElement("span");
+  origin.className = "origin";
+  origin.textContent = parts.origin;
+  meta.appendChild(origin);
+
+  const file = document.createElement("span");
+  file.className = "file";
+  file.textContent = `.../${parts.name}`;
+  meta.appendChild(file);
+
+  if (parts.query) {
+    const trash = document.createElement("span");
+    trash.className = "trash";
+    trash.textContent = `…${parts.query}`;
+    meta.appendChild(trash);
+  }
 
   li.appendChild(meta);
   return li;

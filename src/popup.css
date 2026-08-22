@@ -5,22 +5,30 @@
 :root {
   --ink: #FFFF00;
   --ground: #000000;
-  /* rules, borders and disabled controls. #666600 is the tone the sister modules use for a
-     switched-off state — it is deliberately weak, and at 3.5:1 on black it is not legible as
-     text, which is why secondary *text* gets --muted instead. */
+  /* rules, borders, disabled controls, and the signed-CDN noise at the end of a URL. #666600 is
+     the tone the sister modules use for a switched-off state — deliberately weak, and at 3.5:1
+     on black not legible as body text, which is why real text uses --muted. */
   --dim: #666600;
-  /* secondary text: still plainly yellow, still clearly subordinate, but readable at 11px */
+  /* secondary text: still plainly yellow, still clearly subordinate, but readable */
   --muted: #BFBF00;
 
-  /* The thumbnail is 182x137 and a row is that plus 48px of fixed furniture — pill 24,
-     gap 6, padding 12, border 2, margin 4 — so a row is 185px. Firefox caps a popup at
-     600px and the chrome above and below takes 138, which leaves 462 for the list:
-     exactly two and a half rows, so the third is visibly cut and the list reads as
-     scrollable without anything having to say so. Changing --thumb-h breaks that; see
-     the table in the README before touching it. */
-  --thumb-w: 182px;
-  --thumb-h: 137px;
-  --list-h: 462px;
+  /* Every size here is the original ×1.5, at 白い熊's request. */
+  --fs-body: 19.5px;
+  --fs-title: 24px;
+  --fs-small: 16.5px;
+  --fs-url: 18px;
+
+  /* Geometry. A row is the thumbnail column: thumbnail + gap + pill, plus 12px of padding, 2px
+     of border and 4px of margin. Firefox caps a popup at 600px, so --thumb-h is chosen to make
+     the list exactly 2.5 rows tall — the third row cut in half, which is what says "scrolls"
+     without a scrollbar having to. Re-measure after changing any font size: they move the chrome
+     above the list, and the chrome is what decides how much room is left. The table is in the
+     README. */
+  --thumb-w: 161px;
+  --thumb-h: 121px;
+  --pill-h: 28px;
+  --shot-h: calc(var(--thumb-h) + 6px + var(--pill-h));
+  --list-h: 433px;
 
   color-scheme: dark;
 }
@@ -32,17 +40,17 @@
 body {
   position: relative;
   font-family: system-ui, sans-serif;
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-align: center;
   margin: 0;
   padding: 16px;
-  width: 460px;
+  width: 600px;
   background-color: var(--ground);
   color: var(--ink);
 }
 
 h1 {
-  font-size: 16px;
+  font-size: var(--fs-title);
   margin: 0 0 8px;
   color: var(--ink);
 }
@@ -55,14 +63,14 @@ h1 {
 }
 
 /* Absolutely positioned so it cannot add a pixel to the chrome above the list — the 2.5-row
-   arithmetic in --list-h depends on that height staying at 138px. */
+   arithmetic in --list-h depends on that height. */
 #sort {
   position: absolute;
   top: 14px;
   right: 16px;
   font: inherit;
-  font-size: 11px;
-  padding: 3px 10px;
+  font-size: var(--fs-small);
+  padding: 3px 12px;
   cursor: pointer;
   background-color: var(--ground);
   color: var(--ink);
@@ -91,7 +99,7 @@ h1 {
 
 #mediaItems li {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
   text-align: left;
   margin: 0 0 4px;
@@ -142,14 +150,15 @@ h1 {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 11px;
+  font-size: var(--fs-small);
   color: var(--dim);
 }
 
 .pill {
+  height: var(--pill-h);
   font: inherit;
-  font-size: 11px;
-  padding: 3px 0;
+  font-size: var(--fs-small);
+  padding: 0;
   cursor: pointer;
   background-color: var(--ground);
   color: var(--ink);
@@ -170,45 +179,52 @@ h1 {
   cursor: default;
 }
 
+/* The text column fills the whole height of the thumbnail column and is clipped to it, so a long
+   URL uses the space that is already there instead of making the row taller. */
 .meta {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
-  line-height: 1.35;
-}
-
-.meta .size {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-/* One line, elided in the middle. The head shrinks away from its end and the filename does not,
-   so what survives is always the part worth reading. Both are nowrap: the column must stay inside
-   the thumbnail's height, or the row grows and the 2.5-row arithmetic stops holding. */
-.path {
-  display: flex;
-  min-width: 0;
+  height: var(--shot-h);
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--fs-url);
+  line-height: 1.3;
+}
+
+/* full strength: the one line here that is a fact about the media rather than about its URL */
+.meta .size {
+  flex: 0 0 auto;
+  font-size: var(--fs-small);
   color: var(--ink);
 }
 
-/* The only part that gives. No grow: with one, the box would stretch past its own truncated
-   text and leave a gap before the filename. Shrink-only means the ellipsis always sits right
-   against the name. */
-.path .head {
-  flex: 0 1 auto;
-  min-width: 0;
+/* which site it came from — one line, elided rather than wrapped */
+.meta .origin {
+  flex: 0 0 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--muted);
 }
 
-/* never shrinks — the filename is the whole point of showing the line at all */
-.path .name {
+/* the filename, whole, wrapped over as many lines as it needs */
+.meta .file {
   flex: 0 0 auto;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+/* The signed-CDN tail: policy blobs and signatures. It takes whatever room is left and is cut off
+   wherever that runs out, because none of it is worth reading. break-all rather than
+   overflow-wrap, so every line is packed full — the browser would otherwise honour the break
+   opportunity after "?" and spend a whole line on two characters. */
+.meta .trash {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  word-break: break-all;
+  color: var(--dim);
 }
 
 a {
@@ -220,7 +236,7 @@ footer {
   margin-top: 16px;
   padding-top: 10px;
   border-top: 1px solid var(--dim);
-  font-size: 11px;
+  font-size: var(--fs-small);
 }
 
 footer a {
