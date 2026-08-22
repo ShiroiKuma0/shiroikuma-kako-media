@@ -3,6 +3,21 @@
 Upstream published no changelog and no release notes — its single version was uploaded once and
 never described. Everything below is therefore ours.
 
+## 1.0.1.5
+
+- **Secondary text is readable.** It was drawn in `#666600`, the tone the sister modules use for a
+  switched-off icon — about 3.5:1 on black, which is not a text colour. Text now uses a separate
+  `--muted` of `#BFBF00`; `--dim` keeps its old value for borders and disabled controls. This
+  also fixes the status line and the footer link, which had the same problem.
+- **The URL is one line, not a paragraph.** It used to wrap under the thumbnail and push the row
+  taller than the preview beside it. It is now elided in the middle: the head gives way and the
+  **filename never does**, since that is the part worth reading. The whole URL is on hover.
+- **A `largest` button, top right.** Re-sorts biggest to smallest by pixel area (`w × h`), and back
+  to newest on a second press. Items whose dimensions are unknown — a streamed video — sort last.
+  Rows are moved rather than rebuilt, so a pill that already says "saved" keeps saying it.
+- The button is absolutely positioned so it adds nothing to the chrome height, and the URL line is
+  `nowrap`, so a row is still 185 px and the list still shows exactly 2.50 of them.
+
 ## 1.0.1.4
 
 ### Detection — it finds what upstream missed

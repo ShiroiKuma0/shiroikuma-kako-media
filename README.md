@@ -24,6 +24,11 @@ just looking at is at the top rather than buried at the bottom.
 Each row carries a **download** pill under its thumbnail. Clicking the thumbnail itself still opens
 the media full size in a new tab, for when the preview is not enough to judge by.
 
+Beside each thumbnail sits the kind and pixel dimensions, and the URL on a single line elided in the
+middle — the **filename is never truncated**, because that is the part worth reading; the full URL
+is on hover. A **largest** button at the top right re-sorts biggest to smallest by pixel area, and
+back to newest again.
+
 ### Layout
 
 The row height is not a taste decision. Firefox caps a popup at **600 px**; the title, status line,

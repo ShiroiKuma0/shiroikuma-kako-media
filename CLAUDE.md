@@ -78,6 +78,21 @@ just on screen. Do not reintroduce a scan button or restore document order.
 deliberately — the thumbnail is the look-closer path for when 137px is not enough to judge by.
 Do not collapse them into one.
 
+**Nothing may grow the chrome or the row.** The 2.50-row figure depends on the chrome above the
+list staying 138px and a row staying 185px. That is why `#sort` is absolutely positioned and why the
+URL line is a single `nowrap` flex row rather than wrapping text — both would otherwise push the
+count off. Re-measure after touching either: the render reports `chrome=… list=… row=… rows=…`.
+
+**`--dim` is not a text colour.** `#666600` is the sister modules' switched-off tone, about 3.5:1 on
+black. It is for borders and disabled controls. Secondary *text* uses `--muted` (`#BFBF00`). 白い熊
+called the original unreadable, and it was.
+
+**The filename is never elided.** `.path .head` is the only part that shrinks (`flex: 0 1 auto`);
+`.path .name` is `flex: 0 0 auto`. Giving the name any shrink factor truncates the extension, which
+is the one thing the line exists to show. `text-align: right` on the head does nothing about the
+character-boundary gap before the name, and `direction: rtl` closes it only by discarding the
+domain — both were tried.
+
 **137px is a derived number, not a taste.** Firefox caps a popup at 600px; chrome takes 138, so the
 list gets 462, and a row is the thumbnail plus 48px of furniture. 137 makes a row 185px and
 462 / 185 = 2.50 — the third row cut exactly in half, which is what tells 白い熊 the list scrolls.

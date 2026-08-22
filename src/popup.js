@@ -124,20 +124,27 @@ const SCAN = `
 `;
 
 const status = document.getElementById("status");
+const sortButton = document.getElementById("sort");
 const mediaListContainer = document.getElementById("mediaList");
 const mediaItems = document.getElementById("mediaItems");
+
+// A URL split for display: everything up to the last slash, and the filename itself. The head is
+// the part allowed to be elided; the filename is what 白い熊 actually reads, so it stays whole.
+const splitUrl = (url) => {
+  const q = url.indexOf("?");
+  const bare = q === -1 ? url : url.slice(0, q);
+  const cut = bare.lastIndexOf("/") + 1;
+  let name = bare.slice(cut);
+  try { name = decodeURIComponent(name); } catch (e) { /* leave it percent-encoded */ }
+  return { head: bare.slice(0, cut), name: name || bare };
+};
 
 // The basename of the URL's path, if it is usable as a filename. Firefox rejects a download
 // filename holding a path separator, and refuses to guess from one that is empty.
 const nameFrom = (url) => {
-  try {
-    const path = new URL(url).pathname;
-    const base = decodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
-    const safe = base.replace(/[\\/:*?"<>|]/g, "_").trim();
-    return safe.includes(".") ? safe : null;
-  } catch (e) {
-    return null;
-  }
+  const name = splitUrl(url).name;
+  const safe = name.replace(/[\\/:*?"<>|]/g, "_").trim();
+  return safe.includes(".") ? safe : null;
 };
 
 const preview = (item) => {
@@ -188,6 +195,7 @@ const buildRow = (item) => {
 
   const pill = document.createElement("button");
   pill.className = "pill";
+  pill.type = "button";
   // A blob: URL belongs to the page's origin; there is no file behind it for us to fetch.
   const streamed = item.url.startsWith("blob:");
   if (streamed) {
@@ -218,20 +226,53 @@ const buildRow = (item) => {
 
   const meta = document.createElement("div");
   meta.className = "meta";
-  if (item.w && item.h) {
-    const dim = document.createElement("span");
-    dim.className = "dim";
-    dim.textContent = `${item.kind} · ${item.w}×${item.h}`;
-    meta.appendChild(dim);
-  }
-  const url = document.createElement("span");
-  url.className = "url";
-  url.textContent = item.url;
-  meta.appendChild(url);
-  li.appendChild(meta);
 
+  if (item.w && item.h) {
+    const size = document.createElement("span");
+    size.className = "size";
+    size.textContent = `${item.kind} · ${item.w}×${item.h}`;
+    meta.appendChild(size);
+  }
+
+  // One line, never a paragraph: the head is elided from its end and the filename is kept whole,
+  // so the column stays inside the thumbnail's height instead of pushing the row taller.
+  const parts = splitUrl(item.url);
+  const path = document.createElement("span");
+  path.className = "path";
+  path.title = item.url;
+  const headSpan = document.createElement("span");
+  headSpan.className = "head";
+  headSpan.textContent = parts.head;
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "name";
+  nameSpan.textContent = parts.name;
+  path.append(headSpan, nameSpan);
+  meta.appendChild(path);
+
+  li.appendChild(meta);
   return li;
 };
+
+// Rows are built once and reordered by moving the existing nodes, so a pill that already says
+// "saved" keeps saying it across a re-sort.
+let rows = [];
+let byLargest = false;
+
+const place = () => {
+  const order = byLargest
+    ? rows.slice().sort((a, b) => (b.item.w * b.item.h) - (a.item.w * a.item.h))
+    : rows;
+  order.forEach((row) => { mediaItems.appendChild(row.node); });
+  mediaItems.scrollTop = 0;
+  status.textContent = `${rows.length} ${rows.length === 1 ? "item" : "items"}, ` +
+                       (byLargest ? "largest first" : "newest first");
+  sortButton.textContent = byLargest ? "newest" : "largest";
+};
+
+sortButton.addEventListener("click", () => {
+  byLargest = !byLargest;
+  place();
+});
 
 chrome.tabs.executeScript({ code: SCAN }, (results) => {
   // A privileged page — about:*, addons.mozilla.org, view-source: — refuses injection. The popup
@@ -251,7 +292,8 @@ chrome.tabs.executeScript({ code: SCAN }, (results) => {
     return;
   }
 
-  status.textContent = `${found.length} ${found.length === 1 ? "item" : "items"}, newest first`;
+  rows = found.map((item) => ({ item: item, node: buildRow(item) }));
   mediaListContainer.style.display = "block";
-  found.forEach((item) => { mediaItems.appendChild(buildRow(item)); });
+  sortButton.hidden = false;
+  place();
 });
