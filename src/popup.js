@@ -68,20 +68,63 @@ const SCAN = `
     };
 
     // A Video.js player — and every other lazy one — leaves its <source> elements with no src
-    // until playback starts, and hangs the real file on a download link beside the player. The
-    // element itself therefore knows nothing. Walk up a few containers looking for that link.
-    const linkNear = (el, wanted) => {
+    // until playback starts, and hangs the real files on download links beside the player. The
+    // element itself therefore knows nothing. Walk up a few containers collecting those links —
+    // all of them, because the menu usually offers one per quality and the caller wants the best.
+    const linksNear = (el, wanted) => {
+      const out = [];
       let node = el;
       for (let up = 0; up < 4; up++) {
         node = node.parentElement;
-        if (!node) { return null; }
+        if (!node) { break; }
         const links = node.querySelectorAll("a[href]");
         for (let i = 0; i < links.length; i++) {
           const href = links[i].getAttribute("href");
-          if (href && wanted.indexOf(extOf(href)) !== -1) { return href; }
+          if (href && wanted.indexOf(extOf(href)) !== -1 && out.indexOf(href) === -1) {
+            out.push(href);
+          }
+        }
+        if (out.length) { break; }
+      }
+      return out;
+    };
+
+    // How good a rendition a URL names, judged by its filename. A player lists its <source>
+    // children worst-first — label=240, then 720, then original — and a download menu does the
+    // same, so taking the first of anything reliably picks the worst copy on offer.
+    const rank = (u) => {
+      const q = u.indexOf("?");
+      const bare = (q === -1 ? u : u.slice(0, q)).toLowerCase();
+      if (bare.slice(0, 5) === "blob:") { return -1; }
+      const name = bare.slice(bare.lastIndexOf("/") + 1);
+      if (name.indexOf("source") !== -1 || name.indexOf("original") !== -1) { return 1000000; }
+      // the "720" of a trailing 720p / 1080p / 2160p marker; 3-4 digits, so a "60p" frame rate
+      // and a stray letter in a hash cannot be mistaken for a resolution
+      let px = 0;
+      for (let i = 1; i < name.length; i++) {
+        if (name[i] !== "p") { continue; }
+        let j = i - 1;
+        let num = "";
+        while (j >= 0 && name[j] >= "0" && name[j] <= "9") { num = name[j] + num; j -= 1; }
+        if (num.length >= 3 && num.length <= 4) {
+          const n = parseInt(num, 10);
+          if (n > px) { px = n; }
         }
       }
-      return null;
+      return px;
+    };
+
+    // The best candidate rather than the first. Ties keep document order.
+    const best = (list) => {
+      let winner = null;
+      let winnerRank = -2;
+      for (let i = 0; i < list.length; i++) {
+        const a = abs(list[i]);
+        if (!a) { continue; }
+        const r = rank(a);
+        if (r > winnerRank) { winnerRank = r; winner = a; }
+      }
+      return winner;
     };
 
     // The preview is taken here, in the page, rather than refetched by the popup: the media is
@@ -138,8 +181,8 @@ const SCAN = `
         el.querySelectorAll("source").forEach((s) => { candidates.push(s.getAttribute("src")); });
         candidates.push(el.getAttribute("src"));
         candidates.push(el.currentSrc);
-        candidates.push(linkNear(el, VIDEO_EXT));
-        const url = first(candidates);
+        linksNear(el, VIDEO_EXT).forEach((href) => { candidates.push(href); });
+        const url = best(candidates);
         if (url && !seen.has(url)) {
           seen.add(url);
           rows.push({ el: el, rec: { url: url, kind: "video", w: el.videoWidth, h: el.videoHeight,

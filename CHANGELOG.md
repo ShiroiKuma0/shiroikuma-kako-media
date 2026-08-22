@@ -3,6 +3,26 @@
 Upstream published no changelog and no release notes — its single version was uploaded once and
 never described. Everything below is therefore ours.
 
+## 1.0.1.8
+
+- **The best rendition, not the first.** A dynamic player lists its `<source>` children
+  worst-first — `label=240`, then `720`, then `original selected` — and a download menu beside it
+  does the same. Taking the first match therefore picked the *worst* copy on offer every time: on
+  one such player returned `..._240p.mp4` while the dimensions beside it read 1080×1920,
+  because the URL and the dimensions were coming from different places. Candidates are now ranked
+  by what their filename names: `source`/`original` beats any numbered rendition, which beats an
+  unlabelled URL, which beats a `blob:`.
+- Only the basename is examined and the query is stripped first, so a `Policy=` blob containing
+  "1080p" cannot pose as a resolution and a host called `sourceforge` cannot pose as a source
+  rendition. A trailing frame rate reads correctly: `1080p60` ranks 1080, and a two-digit `60p`
+  is ignored entirely.
+- All nearby download links are collected rather than just the first, since the menu offers one
+  per quality.
+
+- **The popup prints its running version** in the footer, and the status line counts videos apart
+  from the total ("19 items · 2 videos"), so a video that is found but buried still reports as
+  found.
+
 ## 1.0.1.6
 
 ### Videos whose element knows nothing about them

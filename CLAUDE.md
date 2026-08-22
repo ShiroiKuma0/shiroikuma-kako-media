@@ -87,6 +87,18 @@ count off. Re-measure after touching either: the render reports `chrome=… list
 black. It is for borders and disabled controls. Secondary *text* uses `--muted` (`#BFBF00`). 白い熊
 called the original unreadable, and it was.
 
+**Never take the first candidate for a video — rank them.** Players list `<source>` children
+worst-first (`label=240`, `720`, `original selected`) and download menus do the same, so "first
+match" reliably picks the worst copy. `rank()` scores the basename: `source`/`original` = 1000000,
+a 3-4 digit `NNNp` marker = that number, unlabelled = 0, `blob:` = -1.
+
+**OPEN QUESTION — biggest, or the one the player is set to?** 白い熊 asked for the big file
+("it's big") but also said the popup should show "the latest", explaining that these players let
+you pick a resolution. Those coincide when the picker is set to original and diverge otherwise.
+The build ranks by *size*; if 白い熊 wants the *selected* rendition instead, the signal is the
+`selected` attribute on a `<source>`, or its `label` matched against the download links' basenames
+(`original` -> `_source.mp4`, `720` -> `_720p.mp4`). Ask before changing it.
+
 **A `<video>` often knows nothing about its own URL.** Video.js and friends leave `src` null and
 their `<source>` children src-less until play is pressed, with the real file on an `<a href>`
 beside the player — that was the case 白い熊 hit, where both videos vanished entirely. `linkNear`
