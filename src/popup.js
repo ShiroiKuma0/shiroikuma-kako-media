@@ -169,6 +169,10 @@ const sortButton = document.getElementById("sort");
 const mediaListContainer = document.getElementById("mediaList");
 const mediaItems = document.getElementById("mediaItems");
 
+// Which build is actually running. Without this, "it still does not find X" and "you are on the
+// old build" are indistinguishable from the outside, which cost a round trip once already.
+document.getElementById("version").textContent = chrome.runtime.getManifest().version;
+
 // A URL split into the three things worth telling apart: where it came from, what it is called,
 // and the signed-CDN tail that is pure noise. They are shown in that order and given decreasing
 // weight, so the filename — the only part usually worth reading — sits in the middle where the
@@ -325,7 +329,9 @@ const place = () => {
     : rows;
   order.forEach((row) => { mediaItems.appendChild(row.node); });
   mediaItems.scrollTop = 0;
-  status.textContent = `${rows.length} ${rows.length === 1 ? "item" : "items"}, ` +
+  const videos = rows.filter((row) => row.item.kind === "video").length;
+  status.textContent = `${rows.length} ${rows.length === 1 ? "item" : "items"}` +
+                       (videos ? ` · ${videos} video${videos === 1 ? "" : "s"}` : "") + ", " +
                        (byLargest ? "largest first" : "newest first");
   sortButton.textContent = byLargest ? "newest" : "largest";
 };
