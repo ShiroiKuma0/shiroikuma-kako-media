@@ -103,6 +103,27 @@ request and no hotlink check to fail — and for a video the frame you get is th
 screen. Where the canvas is tainted by cross-origin media, the popup falls back to loading the URL,
 then to a video's poster, then to a placeholder.
 
+### 🎞 It can save a streamed video
+
+Some sites never hand the browser a file at all: the page pulls the video down in hundreds of
+segments, stitches them in JavaScript, and gives the `<video>` element a `blob:` URL that means
+nothing outside that page. Those used to be dead rows.
+
+The manifest behind such a stream *was* an ordinary network request, so resource timing still
+knows about it — the `.m3u8` is recovered from there, with no extra permission and no request
+sniffing. A **save stream** pill then rebuilds the file from its segments: plain or AES-128,
+byte-range or whole, taking the fattest rendition a master playlist offers. The work happens
+inside the page, which is both why the CDN answers it and why it keeps going after the popup
+closes.
+
+DASH is shown but not yet stitched, and DRM is out of reach.
+
+### 🧹 The page's own furniture stays out of the way
+
+Placeholder SVGs and anything under 160×160 — avatars, sprites, tracking pixels — are hidden, which
+on a busy message page turns twenty rows into three. Nothing is thrown away: a **show all** button
+brings them back and the status line always says how many are hidden.
+
 ### 🧹 A broken manifest key removed
 
 Upstream's manifest declared `host_permissions` for `*://*.facebook.com/*` and `*://*.fbcdn.net/*`.

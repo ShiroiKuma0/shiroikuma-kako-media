@@ -146,6 +146,21 @@ const SCAN = `
       }
     };
 
+    // Everything the page has actually fetched. A streamed video hands its element a blob: URL,
+    // but the manifest behind it was an ordinary network request and resource timing lists every
+    // one of those — so the real source is recoverable without webRequest, a background page, or
+    // any permission beyond the activeTab we already hold.
+    const manifests = [];
+    try {
+      performance.getEntriesByType("resource").forEach((entry) => {
+        const ext = extOf(entry.name);
+        if ((ext === "m3u8" || ext === "mpd") && manifests.indexOf(entry.name) === -1) {
+          manifests.push(entry.name);
+        }
+      });
+    } catch (err) { /* resource timing unavailable; blob rows simply stay dead */ }
+    let nextManifest = 0;
+
     const rows = [];
     const seen = new Set();
 
@@ -171,8 +186,14 @@ const SCAN = `
         const url = first(candidates);
         if (url && !seen.has(url)) {
           seen.add(url);
+          // Furniture, not content: an SVG data: URI is the grey box a page draws while a real
+          // image loads, and anything this small is an avatar, a sprite or a tracking pixel.
+          // Flagged rather than dropped — the popup hides it by default and can show it.
+          const svgHolder = url.slice(0, 18) === "data:image/svg+xml";
+          const tiny = el.naturalWidth < 160 && el.naturalHeight < 160;
           rows.push({ el: el, rec: { url: url, kind: "image", w: el.naturalWidth,
-                                     h: el.naturalHeight, poster: null, thumb: null } });
+                                     h: el.naturalHeight, poster: null, thumb: null,
+                                     furniture: svgHolder || tiny, stream: null } });
         }
       } else {
         // A <video> fed by MSE or HLS has a blob: src that belongs to the page's origin and is
@@ -185,8 +206,17 @@ const SCAN = `
         const url = best(candidates);
         if (url && !seen.has(url)) {
           seen.add(url);
+          // Nothing but a blob: means the file has to be rebuilt from its segments. Hand the row
+          // the next manifest the page fetched — ordered pairing, which is right when there is one
+          // player and a reasonable guess when there are several.
+          let stream = null;
+          if (url.slice(0, 5) === "blob:" && nextManifest < manifests.length) {
+            stream = manifests[nextManifest];
+            nextManifest += 1;
+          }
           rows.push({ el: el, rec: { url: url, kind: "video", w: el.videoWidth, h: el.videoHeight,
-                                     poster: abs(el.getAttribute("poster")), thumb: null } });
+                                     poster: abs(el.getAttribute("poster")), thumb: null,
+                                     furniture: false, stream: stream } });
         }
       }
     });
@@ -209,6 +239,8 @@ const SCAN = `
 
 const status = document.getElementById("status");
 const sortButton = document.getElementById("sort");
+const controls = document.getElementById("controls");
+const showAllButton = document.getElementById("showall");
 const mediaListContainer = document.getElementById("mediaList");
 const mediaItems = document.getElementById("mediaItems");
 
@@ -261,6 +293,53 @@ const placeholder = (text) => {
   return div;
 };
 
+// Drive the in-page stitcher. Injecting stream.js as a FILE rather than a code string keeps it
+// readable and lets it use ordinary regular expressions; it also runs in the page, which is what
+// makes the CDN answer at all and what lets the work outlive the popup — and the popup dies the
+// moment the window loses focus, which for a video of any size it will.
+const poll = (pill) => {
+  chrome.tabs.executeScript({ code: "window.__skMedia.progress()" }, (results) => {
+    if (chrome.runtime.lastError || !results || !results[0]) { return; }
+    const p = results[0];
+    if (p.phase === "done") { pill.textContent = "saved"; return; }
+    if (p.phase === "error") {
+      pill.textContent = "failed";
+      pill.title = p.error || "";
+      pill.disabled = false;
+      return;
+    }
+    if (p.phase === "manifest") { pill.textContent = "reading…"; }
+    else if (p.phase === "saving") { pill.textContent = "saving…"; }
+    else if (p.phase === "fetching") {
+      pill.textContent = p.total ? `${Math.round((100 * p.done) / p.total)}%` : "fetching…";
+    }
+    setTimeout(() => { poll(pill); }, 500);
+  });
+};
+
+// A blob: names nothing, so the file is named after the manifest, with the extension it will
+// actually have once the segments are joined.
+const streamName = (manifest) => {
+  const base = splitUrl(manifest).name.replace(/\.(m3u8|mpd)$/i, "");
+  return base && base !== "index" && base !== "master" ? `${base}.mp4` : "video.mp4";
+};
+
+const saveStream = (item, pill) => {
+  pill.disabled = true;
+  pill.textContent = "starting…";
+  chrome.tabs.executeScript({ file: "stream.js" }, () => {
+    if (chrome.runtime.lastError) {
+      pill.textContent = "failed";
+      pill.title = chrome.runtime.lastError.message;
+      pill.disabled = false;
+      return;
+    }
+    const call = `window.__skMedia.start(${JSON.stringify(item.stream)}, ` +
+                 `${JSON.stringify(streamName(item.stream))})`;
+    chrome.tabs.executeScript({ code: call }, () => { poll(pill); });
+  });
+};
+
 const buildRow = (item) => {
   const li = document.createElement("li");
 
@@ -297,10 +376,15 @@ const buildRow = (item) => {
   pill.type = "button";
   // A blob: URL belongs to the page's origin; there is no file behind it for us to fetch.
   const streamed = item.url.startsWith("blob:");
-  if (streamed) {
+  if (streamed && item.stream) {
+    // There is no file, but there is a recipe for one.
+    pill.textContent = "save stream";
+    pill.title = `Rebuild it from its segments — ${item.stream.slice(0, 90)}`;
+    pill.addEventListener("click", () => { saveStream(item, pill); });
+  } else if (streamed) {
     pill.disabled = true;
     pill.textContent = "no file";
-    pill.title = "Streamed in pieces — the page holds this as a blob, so there is nothing to save.";
+    pill.title = "Streamed in pieces, and the page fetched no manifest we can see — nothing to save.";
   } else {
     pill.textContent = "download";
     pill.addEventListener("click", () => {
@@ -337,8 +421,10 @@ const buildRow = (item) => {
   // origin on the first line, then the whole filename wrapped over as many lines as it needs,
   // then whatever query tail still fits. The column is clipped to the height of the thumbnail
   // column, so nothing here can make a row taller.
-  const parts = splitUrl(item.url);
-  meta.title = item.url;
+  // A blob: URL is a handle, not an address — show the stream it stands for instead.
+  const shownUrl = item.stream || item.url;
+  const parts = splitUrl(shownUrl);
+  meta.title = item.stream ? `${item.url}\n${item.stream}` : item.url;
 
   const origin = document.createElement("span");
   origin.className = "origin";
@@ -365,22 +451,35 @@ const buildRow = (item) => {
 // "saved" keeps saying it across a re-sort.
 let rows = [];
 let byLargest = false;
+let showAll = false;
 
 const place = () => {
+  const shown = showAll ? rows : rows.filter((row) => !row.item.furniture);
   const order = byLargest
-    ? rows.slice().sort((a, b) => (b.item.w * b.item.h) - (a.item.w * a.item.h))
-    : rows;
+    ? shown.slice().sort((a, b) => (b.item.w * b.item.h) - (a.item.w * a.item.h))
+    : shown;
+
+  mediaItems.replaceChildren();
   order.forEach((row) => { mediaItems.appendChild(row.node); });
   mediaItems.scrollTop = 0;
-  const videos = rows.filter((row) => row.item.kind === "video").length;
-  status.textContent = `${rows.length} ${rows.length === 1 ? "item" : "items"}` +
-                       (videos ? ` · ${videos} video${videos === 1 ? "" : "s"}` : "") + ", " +
+
+  const videos = shown.filter((row) => row.item.kind === "video").length;
+  const hidden = rows.length - shown.length;
+  status.textContent = `${shown.length} ${shown.length === 1 ? "item" : "items"}` +
+                       (videos ? ` · ${videos} video${videos === 1 ? "" : "s"}` : "") +
+                       (hidden ? ` · ${hidden} hidden` : "") + ", " +
                        (byLargest ? "largest first" : "newest first");
   sortButton.textContent = byLargest ? "newest" : "largest";
+  showAllButton.textContent = showAll ? "hide extras" : "show all";
 };
 
 sortButton.addEventListener("click", () => {
   byLargest = !byLargest;
+  place();
+});
+
+showAllButton.addEventListener("click", () => {
+  showAll = !showAll;
   place();
 });
 
@@ -404,6 +503,8 @@ chrome.tabs.executeScript({ code: SCAN }, (results) => {
 
   rows = found.map((item) => ({ item: item, node: buildRow(item) }));
   mediaListContainer.style.display = "block";
-  sortButton.hidden = false;
+  controls.hidden = false;
+  // only worth offering when there is something behind it
+  showAllButton.hidden = !rows.some((row) => row.item.furniture);
   place();
 });

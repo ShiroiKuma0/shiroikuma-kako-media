@@ -42,7 +42,8 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | Path                     | What                                                                    |
 | ------------------------ | ----------------------------------------------------------------------- |
 | `src/manifest.json`      | the real manifest; the build stamps `version` into it                   |
-| `src/popup.html/.js/.css`| the whole add-on                                                        |
+| `src/popup.html/.js/.css`| the popup                                                               |
+| `src/stream.js`          | the HLS stitcher, injected **into the page** (see below)                |
 | `src/icons/icon*.png`    | generated — never hand-edit                                             |
 | `graphics/icon.svg`      | the icon master, with every coordinate's provenance in its header       |
 | `graphics/make-icons.py` | regenerates `src/icons/` and `graphics/icon-512.png`. Needs `rsvg-convert` |
@@ -114,12 +115,28 @@ list gets 433, and a row is the thumbnail plus 52px of furniture. 121 makes a ro
 `--thumb-h` in `src/popup.css` carries it and the README holds the table. **Any font-size change
 moves the chrome and invalidates it** — re-solve as `(600 - chrome) / 2.5 - 52` and re-measure.
 
+## `src/stream.js` runs in the page, on purpose
+
+Segments live on a CDN that answers the page's origin and refuses `moz-extension://`, so a fetch
+from the popup is blocked by CORS while the identical fetch from the page succeeds — the page has
+been making it all along. Running there also means the download outlives the popup, which closes
+the instant the window loses focus. It is injected with `executeScript({file})` rather than as a
+code string, so unlike the scan snippet in `popup.js` it **can** use ordinary regular expressions.
+
+The manifest is found through `performance.getEntriesByType("resource")` — every URL the page has
+fetched, available under plain `activeTab`. Do not reach for `webRequest` and a background page;
+this needs neither.
+
+Covered: plain and AES-128 HLS, byte ranges, `#EXT-X-MAP`, master-playlist rendition choice (the
+fattest, matching the rule everywhere else). A server answering `200` to a `Range` request is
+detected and sliced locally — without that guard the output is silently corrupt. Not covered: DASH
+stitching, DRM.
+
 ## Open threads
 
-1. **Streamed video still cannot be saved.** A `<video>` with only a `blob:` src — MSE, HLS — gets
-   a placeholder and a disabled pill. There is no file behind that URL; retrieving one means
-   reading the manifest and stitching segments, which is a different program. `<source>` children
-   already cover the ordinary case.
+1. **DASH (`.mpd`) is found but not stitched.** A `<video>` with only a `blob:` src — MSE, HLS — gets
+   The manifest is surfaced on the row, but only HLS is rebuilt. A DASH parser is a separate
+   piece of work; the pill stays disabled for it.
 2. **"Newest" is document order reversed, not click order.** `querySelectorAll` walks the DOM, so
    reversing surfaces whatever sits *last in the document* — the right answer for a feed that
    appends as it scrolls, but not necessarily the item 白い熊 clicked if that item was mid-page.

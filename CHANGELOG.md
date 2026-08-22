@@ -3,6 +3,37 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
+## 白い熊 Media 1.0.1.10 — 2026-08-22
+
+### Streamed video can be saved
+
+A video delivered by MSE or HLS never gives the browser a file: the page fetches hundreds of
+segments, stitches them in JavaScript and hands the element a `blob:` URL that means nothing
+outside that page. Those rows used to be dead.
+
+- **The real source is recovered from resource timing.** The manifest behind a stream was an
+  ordinary network request, and `performance.getEntriesByType("resource")` lists every one — so
+  `.m3u8` and `.mpd` URLs are found with **no new permission**, no `webRequest`, no background
+  page. The row shows the manifest instead of the meaningless `blob:`.
+- **A `save stream` pill rebuilds the file**, in the page rather than in the popup. That is what
+  makes it work at all: the segments sit on a CDN that answers the page's origin and refuses a
+  `moz-extension://` one, so the same fetch succeeds from there and fails from here. It also means
+  the download survives the popup closing, which it does the moment the window loses focus.
+- Handles plain HLS, **AES-128** (decrypted with Web Crypto, IV from the tag or the media sequence
+  number), **byte-range** segments, and an fMP4 `#EXT-X-MAP` init segment. A master playlist
+  resolves to its **fattest** rendition, matching the rule the rest of the popup follows.
+- A server that ignores `Range` and answers `200` with the whole file is detected and the slice
+  taken locally — otherwise the output would be silently corrupt and oversized.
+- The pill reports progress as a percentage as segments arrive.
+- **Not covered:** DASH is recognised and shown but not stitched, and DRM is out of reach.
+
+### The page's own furniture is out of the way
+
+- Placeholder SVGs (`data:image/svg+xml`, the grey box drawn while a real image loads) and anything
+  under 160×160 (avatars, sprites, tracking pixels) are marked as furniture and hidden.
+- **Nothing is discarded** — a `show all` button beside `largest` brings them back, and the status
+  line always says how many are hidden. On a message page this turned 20 rows into 3.
+
 ## 白い熊 Media 1.0.1.9 — 2026-08-22
 
 The first release, built on *Media Downloader* 1.0 (the last and only version of it, uploaded to
