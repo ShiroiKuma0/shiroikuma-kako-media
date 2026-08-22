@@ -10,6 +10,12 @@
 // a backslash here would be eaten before the page ever saw it.
 const SCAN = `
   (() => {
+    // 2x the 182px thumb box, so the preview is sharp on a HiDPI screen.
+    const BOX = 364;
+    // Only the newest few are captured. A page with two hundred images would otherwise hand back
+    // megabytes of data: URLs through executeScript, and nobody scrolls that far anyway.
+    const CAP = 24;
+
     const abs = (u) => {
       if (!u) { return null; }
       try { return new URL(u, document.baseURI).href; } catch (e) { return null; }
@@ -43,7 +49,26 @@ const SCAN = `
       return null;
     };
 
-    const out = [];
+    // The preview is taken here, in the page, rather than refetched by the popup: the media is
+    // already decoded, so there is no second request and no hotlink check to fail, and for a
+    // <video> the frame we get is the one on screen — for the clip just watched, exactly the
+    // right frame. It throws SecurityError whenever the canvas is tainted by cross-origin media
+    // without CORS, which is most of the web, so the popup can always fall back to the URL.
+    const snap = (el, w, h) => {
+      if (!w || !h) { return null; }
+      try {
+        const scale = Math.min(BOX / w, BOX / h, 1);
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.72);
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const rows = [];
     const seen = new Set();
 
     document.querySelectorAll("img, video").forEach((el) => {
@@ -63,8 +88,8 @@ const SCAN = `
         const url = first(candidates);
         if (url && !seen.has(url)) {
           seen.add(url);
-          out.push({ url: url, kind: "image", w: el.naturalWidth, h: el.naturalHeight,
-                     shown: abs(el.currentSrc) || url, poster: null });
+          rows.push({ el: el, rec: { url: url, kind: "image", w: el.naturalWidth,
+                                     h: el.naturalHeight, poster: null, thumb: null } });
         }
       } else {
         // A <video> fed by MSE or HLS has a blob: src that belongs to the page's origin and is
@@ -76,19 +101,137 @@ const SCAN = `
         const url = first(candidates);
         if (url && !seen.has(url)) {
           seen.add(url);
-          out.push({ url: url, kind: "video", w: el.videoWidth, h: el.videoHeight,
-                     shown: abs(el.currentSrc) || url, poster: abs(el.getAttribute("poster")) });
+          rows.push({ el: el, rec: { url: url, kind: "video", w: el.videoWidth, h: el.videoHeight,
+                                     poster: abs(el.getAttribute("poster")), thumb: null } });
         }
       }
     });
 
-    return out;
+    // Newest last in the document, so the tail is what gets previewed.
+    const from = Math.max(0, rows.length - CAP);
+    for (let i = from; i < rows.length; i++) {
+      const el = rows[i].el;
+      const rec = rows[i].rec;
+      if (el.tagName === "IMG") {
+        if (el.complete) { rec.thumb = snap(el, el.naturalWidth, el.naturalHeight); }
+      } else if (el.readyState >= 2) {
+        rec.thumb = snap(el, el.videoWidth, el.videoHeight);
+      }
+    }
+
+    return rows.map((r) => r.rec);
   })();
 `;
 
 const status = document.getElementById("status");
 const mediaListContainer = document.getElementById("mediaList");
 const mediaItems = document.getElementById("mediaItems");
+
+// The basename of the URL's path, if it is usable as a filename. Firefox rejects a download
+// filename holding a path separator, and refuses to guess from one that is empty.
+const nameFrom = (url) => {
+  try {
+    const path = new URL(url).pathname;
+    const base = decodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
+    const safe = base.replace(/[\\/:*?"<>|]/g, "_").trim();
+    return safe.includes(".") ? safe : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+const preview = (item) => {
+  // The captured frame if we got one; a video's poster if not; the image itself as a last
+  // resort, which is also the case that a hotlink-protected CDN will refuse.
+  if (item.thumb) { return item.thumb; }
+  if (item.poster) { return item.poster; }
+  return item.kind === "image" ? item.url : null;
+};
+
+const placeholder = (text) => {
+  const div = document.createElement("div");
+  div.className = "noshot";
+  div.textContent = text;
+  return div;
+};
+
+const buildRow = (item) => {
+  const li = document.createElement("li");
+
+  const shot = document.createElement("div");
+  shot.className = "shot";
+
+  // The thumbnail is the look-closer affordance: it still opens the media full size in a tab.
+  const thumbLink = document.createElement("a");
+  thumbLink.className = "thumb";
+  thumbLink.href = item.url;
+  thumbLink.target = "_blank";
+  thumbLink.rel = "noreferrer";
+  thumbLink.title = "Open full size in a new tab";
+
+  const src = preview(item);
+  if (src) {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = src;
+    // A CDN that checks Referer answers a moz-extension:// request with 403; say so rather
+    // than leaving a broken-image glyph.
+    img.addEventListener("error", () => {
+      thumbLink.replaceChildren(placeholder("no preview"));
+    });
+    thumbLink.appendChild(img);
+  } else {
+    thumbLink.appendChild(placeholder(item.kind === "video" ? "video" : "no preview"));
+  }
+  shot.appendChild(thumbLink);
+
+  const pill = document.createElement("button");
+  pill.className = "pill";
+  // A blob: URL belongs to the page's origin; there is no file behind it for us to fetch.
+  const streamed = item.url.startsWith("blob:");
+  if (streamed) {
+    pill.disabled = true;
+    pill.textContent = "no file";
+    pill.title = "Streamed in pieces — the page holds this as a blob, so there is nothing to save.";
+  } else {
+    pill.textContent = "download";
+    pill.addEventListener("click", () => {
+      pill.disabled = true;
+      pill.textContent = "saving…";
+      const opts = { url: item.url };
+      const name = nameFrom(item.url);
+      if (name) { opts.filename = name; }
+      chrome.downloads.download(opts, (id) => {
+        if (chrome.runtime.lastError || id === undefined) {
+          pill.textContent = "failed";
+          pill.title = chrome.runtime.lastError ? chrome.runtime.lastError.message : "";
+          pill.disabled = false;
+        } else {
+          pill.textContent = "saved";
+        }
+      });
+    });
+  }
+  shot.appendChild(pill);
+  li.appendChild(shot);
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  if (item.w && item.h) {
+    const dim = document.createElement("span");
+    dim.className = "dim";
+    dim.textContent = `${item.kind} · ${item.w}×${item.h}`;
+    meta.appendChild(dim);
+  }
+  const url = document.createElement("span");
+  url.className = "url";
+  url.textContent = item.url;
+  meta.appendChild(url);
+  li.appendChild(meta);
+
+  return li;
+};
 
 chrome.tabs.executeScript({ code: SCAN }, (results) => {
   // A privileged page — about:*, addons.mozilla.org, view-source: — refuses injection. The popup
@@ -110,14 +253,5 @@ chrome.tabs.executeScript({ code: SCAN }, (results) => {
 
   status.textContent = `${found.length} ${found.length === 1 ? "item" : "items"}, newest first`;
   mediaListContainer.style.display = "block";
-  found.forEach((item) => {
-    const listItem = document.createElement("li");
-    const link = document.createElement("a");
-    link.href = item.url;
-    link.textContent = item.url;
-    // Open it, never save it: the point is to see the thing full size and decide there.
-    link.target = "_blank";
-    listItem.appendChild(link);
-    mediaItems.appendChild(listItem);
-  });
+  found.forEach((item) => { mediaItems.appendChild(buildRow(item)); });
 });

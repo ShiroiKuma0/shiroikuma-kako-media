@@ -3,6 +3,41 @@
 Upstream published no changelog and no release notes — its single version was uploaded once and
 never described. Everything below is therefore ours.
 
+## 1.0.1.4
+
+### Detection — it finds what upstream missed
+
+- **`srcset` candidates.** An `<img>` advertising 400w / 800w / 2400w handed back the 400w
+  thumbnail the layout asked for. The widest `w` now wins, then the densest `x`.
+- **`<picture>` sources.** Only the inner `<img>` fallback was read, so an AVIF or WebP offered by
+  a `<source>` was invisible and the JPEG of last resort was taken instead.
+- **`<source>` children of `<video>`.** A video fed by MSE or HLS has a `blob:` `src` that is
+  worthless outside the page. Its `<source>` children usually carry the real file and are now
+  consulted first — this was most of the "missing videos".
+- **Relative URLs** are resolved against `document.baseURI`; previously they could not be opened
+  at all. Identical URLs collapse to one row.
+
+### Thumbnails
+
+- Each row is a **137 px** thumbnail with a **download** pill under it. Clicking the thumbnail
+  still opens the media full size in a new tab.
+- Previews are captured **in the page** by drawing each element to a canvas: no second request, no
+  hotlink check to fail, and for a video the frame that was on screen. Tainted canvases fall back
+  to loading the URL, then to a video's poster, then to a placeholder. Only the newest 24 are
+  captured, so a page of two hundred images does not return megabytes of data URLs.
+- Row height is derived, not chosen: 462 px of list ÷ 185 px per row = **2.50 rows**, so the third
+  is cut exactly in half and the list reads as scrollable without a scrollbar arguing the point.
+- Each row also states kind and pixel dimensions.
+
+### Downloads
+
+- The `downloads` permission is added — `<a download>` works only same-origin, so nothing else can
+  save a CDN-hosted file. The install prompt gains "Download files and read and modify the
+  browser's download history"; `data_collection_permissions` stays `none`.
+- The filename is the URL's basename, sanitised; Firefox decides when there isn't a usable one.
+- A `blob:` row shows a disabled **no file** pill: that URL belongs to the page's origin and there
+  is nothing behind it to fetch.
+
 ## 1.0.1.3
 
 The first build of the fork, off *Media Downloader* 1.0.

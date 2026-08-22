@@ -8,6 +8,22 @@
   /* the one tone that is not full-strength yellow: rules, and text that is present
      but not the point. It stays on the yellow hue rather than introducing a grey. */
   --dim: #666600;
+
+  /* The thumbnail is 182x137 and a row is that plus 48px of fixed furniture — pill 24,
+     gap 6, padding 12, border 2, margin 4 — so a row is 185px. Firefox caps a popup at
+     600px and the chrome above and below takes 138, which leaves 462 for the list:
+     exactly two and a half rows, so the third is visibly cut and the list reads as
+     scrollable without anything having to say so. Changing --thumb-h breaks that; see
+     the table in the README before touching it. */
+  --thumb-w: 182px;
+  --thumb-h: 137px;
+  --list-h: 462px;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
@@ -16,7 +32,7 @@ body {
   text-align: center;
   margin: 0;
   padding: 16px;
-  min-width: 320px;
+  width: 420px;
   background-color: var(--ground);
   color: var(--ink);
 }
@@ -42,32 +58,113 @@ h1 {
   list-style: none;
   padding: 0;
   margin: 0;
-  max-height: 480px;
+  max-height: var(--list-h);
   overflow-y: auto;
 }
 
 #mediaItems li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
   margin: 0 0 4px;
   padding: 6px 8px;
-  text-align: left;
   background-color: var(--ground);
   border: 1px solid var(--dim);
   border-radius: 3px;
-  /* a media URL is long and must not widen the popup */
-  overflow-wrap: anywhere;
 }
 
 #mediaItems li:hover {
   border-color: var(--ink);
 }
 
+/* the thumbnail and its pill, stacked; this column is what sets the row height */
+.shot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: var(--thumb-w);
+}
+
+.thumb {
+  display: block;
+  height: var(--thumb-h);
+  background-color: #111111;
+  border: 1px solid var(--dim);
+  border-radius: 2px;
+}
+
+.thumb:hover {
+  border-color: var(--ink);
+}
+
+/* contain, not cover: the whole frame is shown even when its shape does not match the box,
+   because a crop can hide the very thing being judged. The bars it leaves are the ground. */
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* a streamed video, or a CDN that refuses a moz-extension:// referer */
+.noshot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.pill {
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 0;
+  cursor: pointer;
+  background-color: var(--ground);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+}
+
+.pill:hover:enabled,
+.pill:focus-visible:enabled {
+  background-color: var(--ink);
+  color: var(--ground);
+  outline: none;
+}
+
+.pill:disabled {
+  color: var(--dim);
+  border-color: var(--dim);
+  cursor: default;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.meta .dim {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* a media URL is long and must not widen the popup */
+.url {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 a {
   color: var(--ink);
   text-decoration: none;
-}
-
-a:hover {
-  text-decoration: underline;
 }
 
 footer {
@@ -83,12 +180,6 @@ footer a {
 
 footer a:hover {
   color: var(--ink);
-}
-
-/* the popup is painted black in every browser theme; tell the engine so form
-   controls and the scrollbar come up dark instead of light-on-black */
-:root {
-  color-scheme: dark;
 }
 
 #mediaItems::-webkit-scrollbar {

@@ -4,7 +4,7 @@
 
 # 白い熊 Media
 
-**See every image and video on the page, open the one you want in its own tab, and decide there — in 白い熊 火狐, on the desktop and on Android.**
+**See every image and video on the page as a thumbnail, and save the one you want without leaving the popup — in 白い熊 火狐, on the desktop and on Android.**
 
 A personal fork of *Media Downloader*, a small add-on Mozilla has since removed from
 addons.mozilla.org, carrying its own add-on ID and its own black-and-yellow identity.
@@ -17,16 +17,37 @@ Mozilla-signed `.xpi` that installs in any Firefox, including stock release buil
 
 ## What it does
 
-Click the toolbar icon, press **Scan for media**, and the popup lists the `src` of every `<img>` and
-`<video>` on the page. Click an entry and it opens in a new tab, where the browser's own **Save
-Page As** decides what happens next.
+Click the toolbar icon. The popup scans immediately — there is nothing to press — and shows every
+`<img>` and `<video>` on the page as a **137 px thumbnail**, **newest first**, so whatever you were
+just looking at is at the top rather than buried at the bottom.
 
-It deliberately does **not** download anything itself. Opening the media in a tab is the point: you
-look at it full size first and keep it only if it is worth keeping. That is the behaviour the fork
-exists to preserve, not a limitation to be fixed.
+Each row carries a **download** pill under its thumbnail. Clicking the thumbnail itself still opens
+the media full size in a new tab, for when the preview is not enough to judge by.
 
-It asks for one permission, `activeTab` — granted only for the tab you are looking at, only at the
-moment you click, and only until you navigate away. Nothing is sent anywhere, ever.
+### Layout
+
+The row height is not a taste decision. Firefox caps a popup at **600 px**; the title, status line,
+footer and padding take **138**, leaving **462** for the list. A row is the thumbnail plus 48 px of
+fixed furniture, so the thumbnail size decides how much you see before scrolling:
+
+| Thumbnail | Row | Rows visible |
+| --------: | --: | -----------: |
+| 64 px | 112 px | 4.13 |
+| 120 px | 168 px | 2.75 |
+| **137 px** | **185 px** | **2.50** |
+| 160 px | 208 px | 2.22 |
+| 180 px | 228 px | 2.03 |
+
+137 px is the size at which the third row is cut exactly in half — big enough to judge by, and
+self-evidently scrollable without a scrollbar having to argue the point. `--thumb-h` in
+`src/popup.css` is that number; changing it moves everything in this table.
+
+### Permissions
+
+Two. `activeTab`, granted only for the tab you are looking at, only at the moment you click, and
+only until you navigate away; and `downloads`, which is what the pill needs — `<a download>` works
+only same-origin, so there is no way to save a CDN-hosted file without it. Nothing is sent
+anywhere, ever, and the manifest declares `data_collection_permissions: none`.
 
 ## What this fork changes
 
@@ -61,6 +82,20 @@ can show through at the edges.
 
 `browser_specific_settings.gecko_android` is declared, so the popup opens from the toolbar in
 白い熊 火狐 on Android exactly as it does on the desktop.
+
+### 🔍 It finds what upstream missed
+
+Upstream read `el.src || el.currentSrc`, which is whatever the browser resolved for the slot it was
+painting — routinely the worst copy on offer, or none. This fork reads what the page actually has:
+the widest `srcset` candidate rather than the thumbnail the layout asked for, `<picture>` `<source>`
+entries rather than only the `<img>` fallback, and a `<video>`'s `<source>` children before its
+`src` — which is where the real file lives when the element itself holds an MSE `blob:`. Relative
+URLs are resolved, and repeats collapse to one row.
+
+Thumbnails are captured **in the page**, by drawing each element to a canvas, so there is no second
+request and no hotlink check to fail — and for a video the frame you get is the one that was on
+screen. Where the canvas is tainted by cross-origin media, the popup falls back to loading the URL,
+then to a video's poster, then to a placeholder.
 
 ### 🧹 A broken manifest key removed
 

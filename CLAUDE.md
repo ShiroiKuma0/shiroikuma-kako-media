@@ -61,31 +61,45 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | Android                 | `gecko_android.strict_min_version` declared so the toolbar popup works on Android  |
 | Data collection         | `data_collection_permissions: {required: ["none"]}`; min versions 140 / 142        |
 | Removed                 | upstream's `host_permissions` — an MV3 key in an MV2 manifest, always inert        |
-| Behaviour               | scans on open, newest first; no button, no alert (see below)                       |
+| Permissions             | `activeTab` + `downloads` (the pill; `<a download>` is same-origin only)           |
+| Behaviour               | scans on open, newest first, 137px thumbnails + download pill (see below)          |
 
 ## Behaviour that must not be "fixed"
 
-**Clicking a result opens the media in a new tab; it does not download.** Upstream's `<a download>`
-hint is ignored cross-origin, and 白い熊 wants exactly that: look at it full size, then decide.
-This is the point of the add-on, not a bug. Do not add the `downloads` permission or a save button
-unless 白い熊 asks for one.
-
-**Only `<img>` and `<video>` are collected.** That is also wanted. The open work is that some videos
-are *missed* — widen the detection, do not widen the scope.
+**Only `<img>` and `<video>` are collected.** That is wanted, and it is a scope boundary: widen the
+*detection* — more ways of finding the URL an element really offers — never the *scope*. No CSS
+background images, no `<audio>`, no network sniffing.
 
 **Newest first, and no button.** The popup scans on open and reverses the list. Both are explicit
 requirements: 白い熊 does not want to press anything, and does not want to scroll to reach what was
 just on screen. Do not reintroduce a scan button or restore document order.
 
+**The thumbnail opens full size; the pill downloads.** Two distinct actions per row, chosen
+deliberately — the thumbnail is the look-closer path for when 137px is not enough to judge by.
+Do not collapse them into one.
+
+**137px is a derived number, not a taste.** Firefox caps a popup at 600px; chrome takes 138, so the
+list gets 462, and a row is the thumbnail plus 48px of furniture. 137 makes a row 185px and
+462 / 185 = 2.50 — the third row cut exactly in half, which is what tells 白い熊 the list scrolls.
+`--thumb-h` in `src/popup.css` carries it and the README holds the table. Changing it silently
+breaks the one thing 白い熊 asked for by number.
+
 ## Open threads
 
-1. **Some videos are missed.** Only `el.src || el.currentSrc` is read, so `<source>` children,
-   `srcset`, and anything fed by blob/HLS never appear. This is the next piece of work.
+1. **Streamed video still cannot be saved.** A `<video>` with only a `blob:` src — MSE, HLS — gets
+   a placeholder and a disabled pill. There is no file behind that URL; retrieving one means
+   reading the manifest and stitching segments, which is a different program. `<source>` children
+   already cover the ordinary case.
 2. **"Newest" is document order reversed, not click order.** `querySelectorAll` walks the DOM, so
-   reversing surfaces whatever sits *last in the document* — which is the right answer for a feed
-   that appends as it scrolls, but not necessarily the item 白い熊 actually clicked if that item
-   was mid-page. Pinning the genuinely-clicked element would need a content script recording it
-   before the popup opens; not built, and not asked for.
+   reversing surfaces whatever sits *last in the document* — the right answer for a feed that
+   appends as it scrolls, but not necessarily the item 白い熊 clicked if that item was mid-page.
+   Pinning the genuinely-clicked element needs a content script recording it before the popup
+   opens; not built, not asked for.
+3. **Nothing filters tracking pixels.** 1x1 GIFs and sprite icons take a row each. A minimum-size
+   filter was considered and left out: 白い熊's complaint was that media went *missing*, and a
+   filter is the wrong direction to move without being asked.
+4. **`object-fit: contain`, not `cover`.** The whole frame is shown and odd aspect ratios get bars.
+   Chosen so a crop cannot hide the thing being judged; one line in `popup.css` flips it.
 
 ## Building
 
