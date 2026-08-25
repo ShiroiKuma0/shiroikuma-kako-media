@@ -1,15 +1,40 @@
-// The popup has no controls: it scans the moment it opens and shows what it found. Everything
-// below therefore runs on load rather than behind a button.
+// The popup scans the moment it opens and shows what it found; the only things to press are the
+// sort/filter pills, the per-row tick boxes and the bulk download. Everything below therefore runs
+// on load rather than behind a scan button.
+//
+// The same page runs in two places. Opened from the toolbar it is the popup, which Firefox
+// destroys the instant the window loses focus. Opened as `popup.html?standing=1` in a window of
+// its own it is the STANDING window, which survives that and re-scans on a timer, so the list
+// keeps up with the page underneath while you browse it.
+
+const STANDING = new URLSearchParams(location.search).has("standing");
+// How the popup recognises its own standing window among chrome.extension.getViews().
+window.__skStanding = STANDING;
+if (STANDING) { document.documentElement.classList.add("standing"); }
+
+// Following a page ACROSS a navigation is the one thing activeTab cannot do: the grant is dropped
+// the moment the tab loads something else. Declared optional, never required, so a fresh install
+// still asks for nothing beyond activeTab and downloads — this is requested only if the standing
+// window is actually told to follow.
+const FOLLOW = { origins: ["<all_urls>"] };
 
 // Injected into the page under activeTab. Returns one record per media element — not one per URL:
 // a single <img> can advertise a dozen srcset candidates, and listing them all would bury the page
 // in its own thumbnails. For each element we keep the *largest* URL it offers, which is the one
 // worth having.
 //
+// `known` is every URL already on screen. The standing window re-scans every couple of seconds,
+// and taking a fresh canvas snapshot of two dozen elements each time would cost real CPU for no
+// new information — so anything already listed is skipped outright here, and a steady-state scan
+// costs a DOM walk and nothing else.
+//
 // No template literal, no regex escape: this whole snippet is itself inside a template literal, so
-// a backslash here would be eaten before the page ever saw it.
-const SCAN = `
+// a backslash here would be eaten before the page ever saw it. The ${} substitution is fine — it
+// happens when the string is built, long after this file was parsed.
+const scanCode = (known) => `
   (() => {
+    const KNOWN = new Set(${JSON.stringify(known)});
+
     // 2x the 182px thumb box, so the preview is sharp on a HiDPI screen.
     const BOX = 364;
     // Only the newest few are captured. A page with two hundred images would otherwise hand back
@@ -184,7 +209,7 @@ const SCAN = `
         candidates.push(el.currentSrc);
         candidates.push(el.getAttribute("src"));
         const url = first(candidates);
-        if (url && !seen.has(url)) {
+        if (url && !seen.has(url) && !KNOWN.has(url)) {
           seen.add(url);
           // Furniture, not content: an SVG data: URI is the grey box a page draws while a real
           // image loads, and anything this small is an avatar, a sprite or a tracking pixel.
@@ -204,7 +229,7 @@ const SCAN = `
         candidates.push(el.currentSrc);
         linksNear(el, VIDEO_EXT).forEach((href) => { candidates.push(href); });
         const url = best(candidates);
-        if (url && !seen.has(url)) {
+        if (url && !seen.has(url) && !KNOWN.has(url)) {
           seen.add(url);
           // Nothing but a blob: means the file has to be rebuilt from its segments. Hand the row
           // the next manifest the page fetched — ordered pairing, which is right when there is one
@@ -238,9 +263,17 @@ const SCAN = `
 `;
 
 const status = document.getElementById("status");
+const statusText = document.getElementById("statusText");
+const pickAllButton = document.getElementById("pickall");
+const getPickedButton = document.getElementById("getpicked");
 const sortButton = document.getElementById("sort");
 const controls = document.getElementById("controls");
 const showAllButton = document.getElementById("showall");
+const persist = document.getElementById("persist");
+const persistBox = document.getElementById("persistbox");
+const follow = document.getElementById("follow");
+const followText = document.getElementById("followText");
+const followButton = document.getElementById("followbtn");
 const mediaListContainer = document.getElementById("mediaList");
 const mediaItems = document.getElementById("mediaItems");
 
@@ -293,19 +326,41 @@ const placeholder = (text) => {
   return div;
 };
 
+// Which tab everything is injected into. In the popup that is simply the active tab of the current
+// window, which is what executeScript already means when no tab is named. The standing window has
+// no tabs of its own, so there it must name the tab it is following — and until the first scan has
+// found one there is nothing to inject into at all.
+let targetTab = null;
+
+const inject = (opts, cb) => {
+  if (!STANDING) { chrome.tabs.executeScript(opts, cb); return; }
+  if (targetTab === null) { cb(undefined); return; }
+  chrome.tabs.executeScript(targetTab, opts, cb);
+};
+
+/* ---- streams: one at a time, in a queue --------------------------------------------------- */
+
+// stream.js keeps its single job in one global and start() returns silently when another is
+// already running, so two "save stream" pills pressed together used to lose one without saying
+// so. Every stream save goes through this queue instead — which is also what lets a bulk download
+// include streamed videos at all.
+const streamQueue = [];
+let streamRunning = false;
+
 // Drive the in-page stitcher. Injecting stream.js as a FILE rather than a code string keeps it
 // readable and lets it use ordinary regular expressions; it also runs in the page, which is what
 // makes the CDN answer at all and what lets the work outlive the popup — and the popup dies the
 // moment the window loses focus, which for a video of any size it will.
-const poll = (pill) => {
-  chrome.tabs.executeScript({ code: "window.__skMedia.progress()" }, (results) => {
-    if (chrome.runtime.lastError || !results || !results[0]) { return; }
+const poll = (pill, done) => {
+  inject({ code: "window.__skMedia.progress()" }, (results) => {
+    if (chrome.runtime.lastError || !results || !results[0]) { done(); return; }
     const p = results[0];
-    if (p.phase === "done") { pill.textContent = "saved"; return; }
+    if (p.phase === "done") { pill.textContent = "saved"; done(); return; }
     if (p.phase === "error") {
       pill.textContent = "failed";
       pill.title = p.error || "";
       pill.disabled = false;
+      done();
       return;
     }
     if (p.phase === "manifest") { pill.textContent = "reading…"; }
@@ -313,7 +368,7 @@ const poll = (pill) => {
     else if (p.phase === "fetching") {
       pill.textContent = p.total ? `${Math.round((100 * p.done) / p.total)}%` : "fetching…";
     }
-    setTimeout(() => { poll(pill); }, 500);
+    setTimeout(() => { poll(pill, done); }, 500);
   });
 };
 
@@ -324,24 +379,52 @@ const streamName = (manifest) => {
   return base && base !== "index" && base !== "master" ? `${base}.mp4` : "video.mp4";
 };
 
-const saveStream = (item, pill) => {
-  pill.disabled = true;
+const runNextStream = () => {
+  const job = streamQueue.shift();
+  if (!job) { streamRunning = false; return; }
+  streamRunning = true;
+  const pill = job.pill;
+  const finish = () => { runNextStream(); };
   pill.textContent = "starting…";
-  chrome.tabs.executeScript({ file: "stream.js" }, () => {
+  inject({ file: "stream.js" }, () => {
     if (chrome.runtime.lastError) {
       pill.textContent = "failed";
       pill.title = chrome.runtime.lastError.message;
       pill.disabled = false;
+      finish();
       return;
     }
-    const call = `window.__skMedia.start(${JSON.stringify(item.stream)}, ` +
-                 `${JSON.stringify(streamName(item.stream))})`;
-    chrome.tabs.executeScript({ code: call }, () => { poll(pill); });
+    const call = `window.__skMedia.start(${JSON.stringify(job.item.stream)}, ` +
+                 `${JSON.stringify(streamName(job.item.stream))})`;
+    inject({ code: call }, () => { poll(pill, finish); });
   });
 };
 
+const saveStream = (item, pill) => {
+  pill.disabled = true;
+  pill.textContent = streamRunning ? "queued…" : "starting…";
+  streamQueue.push({ item: item, pill: pill });
+  if (!streamRunning) { runNextStream(); }
+};
+
+/* ---- rows --------------------------------------------------------------------------------- */
+
+// Returns the node plus the two handles the list needs afterwards: the tick box, and whatever
+// "download this one" means for this row. The pill and the bulk button both call `save`, so a row
+// behaves identically however it was set off.
 const buildRow = (item) => {
   const li = document.createElement("li");
+
+  // A blob: URL belongs to the page's origin; there is no file behind it for us to fetch.
+  const streamed = item.url.startsWith("blob:");
+  const savable = !streamed || Boolean(item.stream);
+
+  const pick = document.createElement("input");
+  pick.className = "pick";
+  pick.type = "checkbox";
+  pick.disabled = !savable;
+  pick.title = savable ? "Include in a bulk download" : "Nothing here to download";
+  li.appendChild(pick);
 
   const shot = document.createElement("div");
   shot.className = "shot";
@@ -374,20 +457,24 @@ const buildRow = (item) => {
   const pill = document.createElement("button");
   pill.className = "pill";
   pill.type = "button";
-  // A blob: URL belongs to the page's origin; there is no file behind it for us to fetch.
-  const streamed = item.url.startsWith("blob:");
+
+  // A pill that is already disabled is either working or finished, and either way pressing it
+  // again — or sweeping it up in a bulk download — must not start a second copy.
+  let save = () => {};
+
   if (streamed && item.stream) {
     // There is no file, but there is a recipe for one.
     pill.textContent = "save stream";
     pill.title = `Rebuild it from its segments — ${item.stream.slice(0, 90)}`;
-    pill.addEventListener("click", () => { saveStream(item, pill); });
+    save = () => { if (!pill.disabled) { saveStream(item, pill); } };
   } else if (streamed) {
     pill.disabled = true;
     pill.textContent = "no file";
     pill.title = "Streamed in pieces, and the page fetched no manifest we can see — nothing to save.";
   } else {
     pill.textContent = "download";
-    pill.addEventListener("click", () => {
+    save = () => {
+      if (pill.disabled) { return; }
       pill.disabled = true;
       pill.textContent = "saving…";
       const opts = { url: item.url };
@@ -402,8 +489,9 @@ const buildRow = (item) => {
           pill.textContent = "saved";
         }
       });
-    });
+    };
   }
+  pill.addEventListener("click", () => { save(); });
   shot.appendChild(pill);
   li.appendChild(shot);
 
@@ -444,67 +532,323 @@ const buildRow = (item) => {
   }
 
   li.appendChild(meta);
-  return li;
+  return { node: li, pick: pick, save: save, savable: savable };
 };
 
+/* ---- the list ----------------------------------------------------------------------------- */
+
 // Rows are built once and reordered by moving the existing nodes, so a pill that already says
-// "saved" keeps saying it across a re-sort.
+// "saved" — or a tick box already ticked — survives a re-sort, a filter change, and in the
+// standing window every later re-scan.
 let rows = [];
 let byLargest = false;
 let showAll = false;
+let countText = "";
 
-const place = () => {
-  const shown = showAll ? rows : rows.filter((row) => !row.item.furniture);
+const shownRows = () => (showAll ? rows : rows.filter((row) => !row.item.furniture));
+
+// What the status line says when nothing is ticked. Selecting replaces it, because the count of
+// what you are about to download matters more at that moment than the count of what is on screen.
+const refreshBulk = () => {
+  const shown = shownRows();
+  const pickable = shown.filter((row) => row.savable);
+  const picked = pickable.filter((row) => row.pick.checked);
+
+  pickAllButton.hidden = pickable.length === 0;
+  pickAllButton.textContent = picked.length === pickable.length ? "none" : "all";
+  getPickedButton.hidden = picked.length === 0;
+  getPickedButton.textContent = `download ${picked.length}`;
+  statusText.textContent = picked.length
+    ? `${picked.length} of ${pickable.length} selected`
+    : countText;
+};
+
+// `toTop` says this is a new list — a re-sort, a filter change, a different page — which belongs
+// at the top the way it always has. Everything else is the standing window merging in what it just
+// found, and must leave the scroll where 白い熊 put it.
+const place = (toTop) => {
+  const shown = shownRows();
   const order = byLargest
     ? shown.slice().sort((a, b) => (b.item.w * b.item.h) - (a.item.w * a.item.h))
     : shown;
 
-  mediaItems.replaceChildren();
-  order.forEach((row) => { mediaItems.appendChild(row.node); });
-  mediaItems.scrollTop = 0;
+  // Only actually touch the DOM when the order has really changed: a re-scan that found nothing
+  // new must not rebuild the list twice a second underneath a hand that is scrolling it.
+  const wanted = order.map((row) => row.node);
+  const current = Array.from(mediaItems.children);
+  const same = wanted.length === current.length && wanted.every((n, i) => n === current[i]);
+  if (!same) {
+    // New rows arrive at the TOP, so simply restoring scrollTop would shove whatever is being
+    // looked at downwards by their height every couple of seconds. Pin the row at the top of the
+    // viewport instead and put the scroll back relative to that, so only the scrollbar moves.
+    // The first row is the anchor because a merge only ever PREPENDS: everything new goes above
+    // it, so however far it moved down is exactly how much was inserted, and adding that to the
+    // scroll leaves every visible row where it was.
+    const before = mediaItems.scrollTop;
+    const anchor = toTop || before === 0 ? null : current[0];
+    const was = anchor ? anchor.offsetTop : 0;
+    mediaItems.replaceChildren(...wanted);
+    mediaItems.scrollTop = anchor && anchor.isConnected ? before + (anchor.offsetTop - was) : 0;
+  }
 
   const videos = shown.filter((row) => row.item.kind === "video").length;
   const hidden = rows.length - shown.length;
-  status.textContent = `${shown.length} ${shown.length === 1 ? "item" : "items"}` +
-                       (videos ? ` · ${videos} video${videos === 1 ? "" : "s"}` : "") +
-                       (hidden ? ` · ${hidden} hidden` : "") + ", " +
-                       (byLargest ? "largest first" : "newest first");
+  countText = `${shown.length} ${shown.length === 1 ? "item" : "items"}` +
+              (videos ? ` · ${videos} video${videos === 1 ? "" : "s"}` : "") +
+              (hidden ? ` · ${hidden} hidden` : "") + ", " +
+              (byLargest ? "largest first" : "newest first");
   sortButton.textContent = byLargest ? "newest" : "largest";
   showAllButton.textContent = showAll ? "hide extras" : "show all";
+  refreshBulk();
 };
 
 sortButton.addEventListener("click", () => {
   byLargest = !byLargest;
-  place();
+  place(true);
 });
 
 showAllButton.addEventListener("click", () => {
   showAll = !showAll;
-  place();
+  place(true);
 });
 
-chrome.tabs.executeScript({ code: SCAN }, (results) => {
-  // A privileged page — about:*, addons.mozilla.org, view-source: — refuses injection. The popup
-  // now opens on those too, so say so rather than throwing on an undefined result.
-  if (chrome.runtime.lastError || !results) {
-    status.textContent = "This page cannot be scanned.";
-    return;
-  }
+pickAllButton.addEventListener("click", () => {
+  const pickable = shownRows().filter((row) => row.savable);
+  const want = pickable.some((row) => !row.pick.checked);
+  pickable.forEach((row) => { row.pick.checked = want; });
+  refreshBulk();
+});
 
+// Fired in one go. Ordinary files go straight to the downloads API, which is happy to take a
+// dozen at once; a streamed video joins the stitcher's queue instead and is rebuilt in turn,
+// because there is only one of it in the page and it can only do one at a time. Each row is
+// unticked as it goes, so the button counts down to what is left.
+getPickedButton.addEventListener("click", () => {
+  shownRows().filter((row) => row.savable && row.pick.checked).forEach((row) => {
+    row.pick.checked = false;
+    row.save();
+  });
+  refreshBulk();
+});
+
+mediaItems.addEventListener("change", (event) => {
+  if (event.target.classList.contains("pick")) { refreshBulk(); }
+});
+
+/* ---- the standing window ------------------------------------------------------------------ */
+
+// The popup finds its own standing window among the extension's live pages; there is no
+// background page to ask, and none is needed.
+const standingView = () => {
+  if (!chrome.extension || !chrome.extension.getViews) { return null; }
+  const views = chrome.extension.getViews() || [];
+  for (const view of views) {
+    try {
+      if (view !== window && view.__skStanding) { return view; }
+    } catch (e) { /* a window on its way out; skip it */ }
+  }
+  return null;
+};
+
+const closeStanding = (view) => {
+  if (view.__skWindowId !== undefined && chrome.windows && chrome.windows.remove) {
+    chrome.windows.remove(view.__skWindowId);
+  } else {
+    view.close();
+  }
+};
+
+// Android has one window and no way to open a second, so the tick box would be a button that
+// cannot work. The user agent is Firefox's own here, and it is the only signal there is.
+const CAN_DETACH = Boolean(chrome.windows && chrome.windows.create) &&
+                   navigator.userAgent.indexOf("Android") === -1;
+
+if (!STANDING) {
+  if (!CAN_DETACH) {
+    persist.hidden = true;
+  } else {
+    persistBox.checked = Boolean(standingView());
+    persistBox.addEventListener("change", () => {
+      const open = standingView();
+      if (open) {
+        closeStanding(open);
+        // The explicit off switch gives the access back as well. Closing the standing window by
+        // its own X does not — that is just closing a window, and re-opening it should not have
+        // to ask again.
+        if (chrome.permissions) { chrome.permissions.remove(FOLLOW, () => {}); }
+        persistBox.checked = false;
+        return;
+      }
+      if (!persistBox.checked) { return; }
+      // 600px of body, plus room for a scrollbar and the window's own frame.
+      chrome.windows.create({
+        url: chrome.runtime.getURL("popup.html?standing=1"),
+        type: "popup",
+        width: 626,
+        height: 820,
+      }, () => {
+        // The popup is about to be destroyed by the focus change anyway; nothing to update.
+        if (chrome.runtime.lastError) { persistBox.checked = false; }
+      });
+    });
+  }
+}
+
+/* ---- following a tab ---------------------------------------------------------------------- */
+
+// Only the standing window from here down.
+let selfWindowId = null;
+let lastNormalWindow = null;
+let followKey = null;
+let following = false;
+
+const STANDING_CAP = 200;
+const STANDING_INTERVAL = 1500;
+
+// The page the followed tab is on. Without the origin permission tab.url is not readable at all,
+// which is exactly the case where we are not following navigations either — so an unknown URL
+// simply never triggers a reset.
+const keyOf = (tab) => {
+  const url = tab.url || "";
+  const hash = url.indexOf("#");
+  return `${tab.id}|${hash === -1 ? url : url.slice(0, hash)}`;
+};
+
+// True when the tab moved out from under us and we hold nothing that lets us look at it again.
+// Only ever the un-followed case: with the origin permission there is no such thing as out of
+// reach, only a page that refuses injection to anybody.
+let stale = false;
+
+const setStale = (value) => {
+  if (stale === value) { return; }
+  stale = value;
+  if (stale) {
+    followText.textContent = "Cannot see that tab — follow every site would fix it.";
+  } else {
+    showFollow();
+  }
+};
+
+const showFollow = () => {
+  followText.textContent = following
+    ? "Following whichever tab is in front."
+    : "This tab only — it goes stale when you navigate.";
+  followButton.textContent = following ? "stop following" : "follow every site";
+};
+
+const applyScan = (found, replace) => {
+  // A replacing scan is a different page: the nodes standing in the list describe somewhere else
+  // now, so they go with the rows they belong to. Without this, navigating to a page with no
+  // media at all left the previous page's list sitting there looking current.
+  if (replace) { rows = []; mediaItems.replaceChildren(); }
   // Newest first. querySelectorAll walks the document in order, so whatever was added last — the
   // newest row of a feed, the clip that just loaded — comes back last. Reversing puts it at the
-  // top, where it does not have to be scrolled to.
-  const found = (results[0] || []).reverse();
+  // top, where it does not have to be scrolled to; in the standing window that also means new
+  // arrivals land above what is already there rather than at the bottom out of sight.
+  const fresh = found.slice().reverse().map((item) => {
+    const row = buildRow(item);
+    return { item: item, node: row.node, pick: row.pick, save: row.save, savable: row.savable };
+  });
+  rows = fresh.concat(rows);
+  if (STANDING && rows.length > STANDING_CAP) { rows = rows.slice(0, STANDING_CAP); }
 
-  if (found.length === 0) {
-    status.textContent = "No images or videos on this page.";
+  if (rows.length === 0) {
+    mediaListContainer.style.display = "none";
+    controls.hidden = true;
+    // ...and so must everything that describes a list that is no longer there.
+    pickAllButton.hidden = true;
+    getPickedButton.hidden = true;
     return;
   }
-
-  rows = found.map((item) => ({ item: item, node: buildRow(item) }));
   mediaListContainer.style.display = "block";
   controls.hidden = false;
   // only worth offering when there is something behind it
   showAllButton.hidden = !rows.some((row) => row.item.furniture);
-  place();
-});
+  place(replace);
+};
+
+// `done(err)` is called either way. A failed injection deliberately leaves the list alone: what is
+// on screen is still the last true answer, and blanking it would lose that for nothing.
+const scanInto = (replace, done) => {
+  const known = replace ? [] : rows.map((row) => row.item.url);
+  inject({ code: scanCode(known) }, (results) => {
+    // A privileged page — about:*, addons.mozilla.org, view-source: — refuses injection, and so
+    // does any page at all once activeTab has lapsed and we hold nothing in its place.
+    if (chrome.runtime.lastError || !results) {
+      done(chrome.runtime.lastError || new Error("no result"));
+      return;
+    }
+    const found = results[0] || [];
+    // Nothing new on a page we are already showing: leave the list exactly as it is rather than
+    // re-rendering it under 白い熊's scrolling hand twice a second.
+    if (found.length || replace) { applyScan(found, replace); }
+    done(null);
+  });
+};
+
+const followTick = () => {
+  chrome.tabs.query({ active: true, windowType: "normal" }, (tabs) => {
+    if (chrome.runtime.lastError || !tabs || tabs.length === 0) { return; }
+    // With several browser windows open, "the site below" is the one that was last in front —
+    // never this window, which is not a normal one and cannot be the answer anyway.
+    const tab = tabs.find((t) => t.windowId === lastNormalWindow) || tabs[0];
+    const key = keyOf(tab);
+    // A different tab, or the same tab on a different page: the old list describes somewhere
+    // 白い熊 is no longer looking, so it goes rather than silting up underneath the new one.
+    const moved = key !== followKey;
+    followKey = key;
+    targetTab = tab.id;
+    scanInto(moved, (err) => {
+      setStale(Boolean(err) && !following);
+      if (err || rows.length) { return; }
+      statusText.textContent = "No images or videos here.";
+      countText = statusText.textContent;
+    });
+  });
+};
+
+if (STANDING) {
+  follow.hidden = false;
+  if (chrome.windows && chrome.windows.getCurrent) {
+    chrome.windows.getCurrent((w) => { if (w) { selfWindowId = window.__skWindowId = w.id; } });
+  }
+  if (chrome.windows && chrome.windows.onFocusChanged) {
+    chrome.windows.onFocusChanged.addListener((id) => {
+      if (id !== chrome.windows.WINDOW_ID_NONE && id !== selfWindowId) { lastNormalWindow = id; }
+    });
+  }
+
+  const checkFollow = (after) => {
+    if (!chrome.permissions) { showFollow(); if (after) { after(); } return; }
+    chrome.permissions.contains(FOLLOW, (has) => {
+      following = Boolean(has);
+      showFollow();
+      if (after) { after(); }
+    });
+  };
+
+  // A load handler is not a user gesture, so the prompt cannot be raised here — which is the whole
+  // reason this lives in the standing window rather than in the popup: here the click that raises
+  // it does not also destroy the page waiting on the answer.
+  followButton.addEventListener("click", () => {
+    if (following) {
+      chrome.permissions.remove(FOLLOW, () => { checkFollow(); });
+    } else {
+      chrome.permissions.request(FOLLOW, () => { checkFollow(); });
+    }
+  });
+
+  checkFollow(() => {
+    statusText.textContent = "Scanning…";
+    followTick();
+    setInterval(followTick, STANDING_INTERVAL);
+  });
+} else {
+  scanInto(true, (err) => {
+    if (rows.length) { return; }
+    statusText.textContent = err
+      ? "This page cannot be scanned."
+      : "No images or videos on this page.";
+    countText = statusText.textContent;
+  });
+}

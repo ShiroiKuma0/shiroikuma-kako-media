@@ -48,6 +48,7 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | `graphics/icon.svg`      | the icon master, with every coordinate's provenance in its header       |
 | `graphics/make-icons.py` | regenerates `src/icons/` and `graphics/icon-512.png`. Needs `rsvg-convert` |
 | `tools/build-fork.mjs`   | the only build entry point                                              |
+| `tools/measure/`         | headless-Firefox harness that proves the 2.50-row geometry still holds  |
 | `fork.properties`        | `UPSTREAM_VERSION`, `VERSION_BASE`, `BUILD_NUMBER`                      |
 | `amo.properties`         | AMO API key pair (**gitignored**)                                       |
 
@@ -63,7 +64,10 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | Data collection         | `data_collection_permissions: {required: ["none"]}`; min versions 140 / 142        |
 | Removed                 | upstream's `host_permissions` — an MV3 key in an MV2 manifest, always inert        |
 | Permissions             | `activeTab` + `downloads` (the pill; `<a download>` is same-origin only)           |
+| Optional permission     | `<all_urls>`, never required — only the standing window asks, only when told to    |
 | Behaviour               | scans on open, newest first, 137px thumbnails + download pill (see below)          |
+| Multi-select            | a tick box per row; `all` / `download N` in the status line                        |
+| Standing window         | `keep open` detaches the list into a window of its own, which follows the tab      |
 
 ## Behaviour that must not be "fixed"
 
@@ -75,14 +79,34 @@ background images, no `<audio>`, no network sniffing.
 requirements: 白い熊 does not want to press anything, and does not want to scroll to reach what was
 just on screen. Do not reintroduce a scan button or restore document order.
 
-**The thumbnail opens full size; the pill downloads.** Two distinct actions per row, chosen
-deliberately — the thumbnail is the look-closer path for when 137px is not enough to judge by.
-Do not collapse them into one.
+**The thumbnail opens full size; the pill downloads; the tick box selects.** Three distinct
+actions per row, each chosen deliberately — the thumbnail is the look-closer path for when 137px is
+not enough to judge by, the pill is *this file, now*, the tick box is *this file among others,
+shortly*. Do not collapse any of them into another; in particular do not make the tick box imply a
+download, or the pill imply a selection.
 
-**Nothing may grow the chrome or the row.** The 2.50-row figure depends on the chrome above the
-list staying 138px and a row staying 185px. That is why `#sort` is absolutely positioned and why the
-URL line is a single `nowrap` flex row rather than wrapping text — both would otherwise push the
-count off. Re-measure after touching either: the render reports `chrome=… list=… row=… rows=…`.
+**Nothing may grow the chrome or the row.** The 2.50-row figure depends on the chrome staying
+**167px** and a row staying **173px**. That is why `#controls` and `#persist` are absolutely
+positioned in the two empty corners beside the centred title, and why `#status` now carries a
+**pinned 29px height**: it holds the bulk-download bar, and anything in there taller than 29px
+would push the list down and invalidate the whole derivation. That is also why the status line's
+buttons are flatter than the pills in `#controls` — they have 29px to fit inside, and `font:
+inherit` in the shared paint rule resets `line-height`, so they carry an explicit height instead.
+
+**Re-measure after touching any of it.** `tools/measure/run.sh` renders the real
+`src/popup.html` and `src/popup.js` in headless Firefox behind a stubbed `chrome`, and prints
+`chrome=167 list=433 row=173 rows=2.50 status=29 listTop=100` onto the screenshot. It ticks two
+rows first, because a status line carrying the bulk bar is the tallest that line ever gets.
+
+**The tick box is a leading column, not an overlay.** 18px plus the 12px gap, taken off the URL
+column, which had it to spare — and shorter than the shot column beside it, so it adds nothing to
+the row height. Laying it over the thumbnail would win those 30px back but put a control on top of
+a link that has its own job.
+
+**The standing window is not the popup, and none of this arithmetic applies there.** Firefox's
+600px cap is a property of a popup; `popup.html?standing=1` is an ordinary window, so
+`html.standing` lets the list take whatever height it has (`max-height: none`) and the body go
+fluid. Do not try to make the 2.50-row figure mean something there.
 
 **`--dim` is not a text colour.** `#666600` is the sister modules' switched-off tone, about 3.5:1 on
 black. It is for borders and disabled controls. Secondary *text* uses `--muted` (`#BFBF00`). 白い熊
@@ -97,6 +121,27 @@ a 3-4 digit `NNNp` marker = that number, unlabelled = 0, `blob:` = -1.
 pick a resolution, so "biggest available" and "currently selected" are different answers. 白い熊
 chose **biggest**: you watch at 720p to save bandwidth but you keep the source file. Do not switch
 to the `selected` attribute or a `label`-matched download link; the question was asked and closed.
+
+**`<all_urls>` is optional, and stays optional.** A fresh install still asks for `activeTab` and
+`downloads` and nothing else — the README's two-permission story is intact. The origin permission
+is declared under `optional_permissions` and requested by the **`follow every site` button inside
+the standing window**, never at install time and never from the popup. It lives there for a
+concrete reason: a load handler is not a user gesture, so the prompt cannot be raised
+automatically, and raising it from the popup would mean the doorhanger destroying the very page
+waiting on the answer. Do not promote it to `permissions`, and do not move the request into the
+popup.
+
+Without it the standing window still works. `activeTab` is granted to the **extension** for that
+tab, not to the page that asked for it, so it travels to the detached window and holds until the
+tab navigates — a feed that appends as you scroll keeps updating, and a navigation is what breaks
+it. That degraded mode is the whole of the no-permission story, and the follow bar says which of
+the two is in force.
+
+**Streams are stitched one at a time, through a queue.** `stream.js` keeps its job in a single
+global and `start()` returns **silently** when another is already running, so two `save stream`
+pills pressed together used to lose one without saying so. Every stream save now goes through
+`streamQueue`, which is also what lets a bulk download include streamed videos at all. Do not call
+`__skMedia.start` straight from a click handler again.
 
 **A `<video>` often knows nothing about its own URL.** Video.js and friends leave `src` null and
 their `<source>` children src-less until play is pressed, with the real file on an `<a href>`
@@ -134,6 +179,11 @@ stitching, DRM.
 
 ## Open threads
 
+0. **The standing window cannot be on top, and does not exist on Android.** No WebExtension API
+   offers always-on-top, so against a maximised browser it sits behind. A sidebar would be docked
+   and always visible, but Firefox for Android has neither sidebars nor a second window, and this
+   add-on targets Android too — `CAN_DETACH` in `popup.js` hides the tick there rather than
+   offering a button that cannot work.
 1. **DASH (`.mpd`) is found but not stitched.** A `<video>` with only a `blob:` src — MSE, HLS — gets
    The manifest is surfaced on the row, but only HLS is rebuilt. A DASH parser is a separate
    piece of work; the pill stays disabled for it.

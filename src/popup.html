@@ -7,11 +7,22 @@
 </head>
 <body>
   <h1>白い熊 Media</h1>
+  <label id="persist" title="Open the list in a window of its own, which stays up while you browse">
+    <input type="checkbox" id="persistbox"> keep open
+  </label>
   <div id="controls" hidden>
     <button id="showall" type="button" hidden>show all</button>
     <button id="sort" type="button">largest</button>
   </div>
-  <p id="status">Scanning…</p>
+  <div id="status">
+    <span id="statusText">Scanning…</span>
+    <button id="pickall" type="button" hidden>all</button>
+    <button id="getpicked" type="button" hidden>download</button>
+  </div>
+  <div id="follow" hidden>
+    <span id="followText"></span>
+    <button id="followbtn" type="button">follow every site</button>
+  </div>
   <div id="mediaList">
     <ul id="mediaItems"></ul>
   </div>

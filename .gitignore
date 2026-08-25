@@ -8,3 +8,10 @@ web-ext-artifacts/
 
 # web-ext leaves an AMO upload token here after a signing run
 src/.amo-upload-uuid
+
+# the measuring harness leaves a throwaway profile and screenshots behind
+tools/measure/prof/
+tools/measure/*.png
+tools/measure/render.html
+tools/measure/popup.css
+tools/measure/popup.js

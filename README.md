@@ -21,8 +21,30 @@ Click the toolbar icon. The popup scans immediately — there is nothing to pres
 `<img>` and `<video>` on the page as a **137 px thumbnail**, **newest first**, so whatever you were
 just looking at is at the top rather than buried at the bottom.
 
-Each row carries a **download** pill under its thumbnail. Clicking the thumbnail itself still opens
-the media full size in a new tab, for when the preview is not enough to judge by.
+Each row carries three things you can do with it, kept deliberately apart. Clicking the
+**thumbnail** opens the media full size in a new tab, for when the preview is not enough to judge
+by. The **download** pill under it saves that one file. And the **tick box** beside it selects the
+row for a bulk download: tick as many as you like and the status line turns into
+`3 of 12 selected · all · download 3`, which fetches the lot in one press. Ordinary files go
+straight to the downloads panel; a streamed video joins the stitcher's queue and is rebuilt in its
+turn, because there is only one stitcher in the page and it can only do one at a time.
+
+### Keeping the list open
+
+Firefox destroys a popup the instant the window loses focus, which makes it a poor thing to consult
+while you browse. The **keep open** tick at the top left hands the list to a window of its own,
+which stays up, re-scans every second and a half, and merges what it finds in at the top — so
+scrolling a feed fills the list as new pictures load, without a scan button and without the list
+jumping out from under you (whatever row you are looking at stays put).
+
+That window follows the tab you are on. Following it **across a navigation** is the one thing
+`activeTab` cannot do — the grant is dropped the moment the tab loads something else — so the
+window carries a **follow every site** button that asks for access to all sites at the moment you
+press it, and not before. Decline it and the window still works; it just goes stale when you
+navigate, and says so. The bar tells you which of the two is in force.
+
+Desktop only: Firefox for Android has no second window to put it in, so the tick is not shown
+there.
 
 Beside each thumbnail the URL fills the column rather than being crushed onto one line: the kind
 and pixel dimensions in full yellow, then the site it came from, then the **whole filename** after
@@ -50,10 +72,16 @@ self-evidently scrollable without a scrollbar having to argue the point. `--thum
 
 ### Permissions
 
-Two. `activeTab`, granted only for the tab you are looking at, only at the moment you click, and
-only until you navigate away; and `downloads`, which is what the pill needs — `<a download>` works
-only same-origin, so there is no way to save a CDN-hosted file without it. Nothing is sent
-anywhere, ever, and the manifest declares `data_collection_permissions: none`.
+Two, and a third that is never asked for unless you ask for it.
+
+`activeTab`, granted only for the tab you are looking at, only at the moment you click, and only
+until you navigate away; and `downloads`, which is what the pill needs — `<a download>` works only
+same-origin, so there is no way to save a CDN-hosted file without it.
+
+`<all_urls>` is declared **optional**. Installing asks for nothing of the sort; the only thing that
+ever requests it is the **follow every site** button inside the keep-open window, and unticking
+**keep open** hands it back. Nothing is sent anywhere, ever, and the manifest declares
+`data_collection_permissions: none`.
 
 ## What this fork changes
 

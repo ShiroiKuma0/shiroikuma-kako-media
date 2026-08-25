@@ -37,6 +37,12 @@
   box-sizing: border-box;
 }
 
+/* An author rule as specific as "#controls { display: flex }" outranks the UA sheet's
+   [hidden] { display: none }, so without this the hidden attribute would be decorative. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   position: relative;
   font-family: system-ui, sans-serif;
@@ -55,11 +61,73 @@ h1 {
   color: var(--ink);
 }
 
-/* the scan runs on open, so this line is the whole of the chrome: "Scanning...", then the
-   count, or why there is nothing to show */
+/* "Scanning...", then the count, or why there is nothing to show — and, once anything is
+   ticked, what a bulk download would take and the button that takes it. The height is PINNED at
+   the 29px the count line already measured, so nothing that ever goes in here can move the list
+   down and invalidate the 2.5-row arithmetic. That is also why the buttons here are flatter than
+   the ones in #controls: they have to fit inside those 29px. */
 #status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 29px;
   margin: 0 0 12px;
   color: var(--muted);
+}
+
+#statusText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The standing window's own line: which tab it is watching, and the one control that decides
+   whether it may keep watching after a navigation. Only ever shown there. */
+#followText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#follow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+/* The tick that opens the standing window. Absolutely positioned for the same reason #controls
+   is: the top-left corner is empty space beside the centred title, and using it costs the chrome
+   nothing. */
+#persist {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+#persist:hover {
+  color: var(--ink);
+}
+
+#persist input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
 }
 
 /* Absolutely positioned so it cannot add a pixel to the chrome above the list — the 2.5-row
@@ -72,7 +140,9 @@ h1 {
   gap: 6px;
 }
 
-#controls button {
+#controls button,
+#status button,
+#follow button {
   font: inherit;
   font-size: var(--fs-small);
   padding: 3px 12px;
@@ -83,8 +153,24 @@ h1 {
   border-radius: 999px;
 }
 
+/* Flatter than the pills in #controls, because these have to fit inside the 29px the status line
+   is pinned to. An explicit height rather than padding arithmetic: `font: inherit` above resets
+   line-height to normal, and normal is a property of whatever font system-ui resolves to. */
+#status button,
+#follow button {
+  flex: 0 0 auto;
+  height: 25px;
+  padding: 0 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 #controls button:hover,
-#controls button:focus-visible {
+#controls button:focus-visible,
+#status button:hover,
+#status button:focus-visible,
+#follow button:hover,
+#follow button:focus-visible {
   background-color: var(--ink);
   color: var(--ground);
   outline: none;
@@ -116,6 +202,24 @@ h1 {
 
 #mediaItems li:hover {
   border-color: var(--ink);
+}
+
+/* The bulk-download tick. A leading column of its own rather than something laid over the
+   thumbnail: the thumbnail is a link with its own job, and 18px is shorter than the shot column
+   beside it, so this adds nothing to the row height — only 30px off the width of the URL column,
+   which has it to spare. */
+.pick {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.pick:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 /* the thumbnail and its pill, stacked; this column is what sets the row height */
@@ -263,4 +367,35 @@ footer a:hover {
 #mediaItems::-webkit-scrollbar-thumb {
   background: var(--dim);
   border-radius: 5px;
+}
+
+/* ---- the standing window ------------------------------------------------------------------
+   Not a popup, so Firefox's 600px cap does not apply and neither does the 2.5-row solve that
+   follows from it: here the list simply takes whatever height the window has. The popup's own
+   geometry above is untouched. */
+
+html.standing,
+html.standing body {
+  height: 100%;
+}
+
+html.standing body {
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  min-width: 600px;
+}
+
+html.standing #persist {
+  display: none;
+}
+
+html.standing #mediaList {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+html.standing #mediaItems {
+  max-height: none;
+  height: 100%;
 }
