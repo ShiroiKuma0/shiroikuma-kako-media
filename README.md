@@ -9,7 +9,7 @@
 A personal fork of *Media Downloader*, a small add-on Mozilla has since removed from
 addons.mozilla.org, carrying its own add-on ID and its own black-and-yellow identity.
 
-📥 **Latest release: [`1.0.1.11`](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases/latest)**
+📥 **Latest release: [`1.0.1.13`](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases/latest)**
 — a Mozilla-signed `.xpi` that installs in any Firefox, including stock release builds.
 [All releases »](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases)
 
@@ -145,6 +145,39 @@ inside the page, which is both why the CDN answers it and why it keeps going aft
 closes.
 
 DASH is shown but not yet stitched, and DRM is out of reach.
+
+### ☑ Take several at once
+
+A tick box leads every row. Tick as many as you like and the status line turns into
+`3 of 12 selected · all · download 3`, which fetches the lot in one press — no going back down the
+list pressing pills one at a time.
+
+It is a column of its own rather than a badge laid over the thumbnail, because the thumbnail is a
+link with its own job: opening the media full size. Three things you can do with a row, kept
+deliberately apart — look closer, take this one, take this one among others.
+
+A row with nothing behind it has its box disabled rather than hidden, so the count can never
+promise more than it can deliver. Ordinary files go straight to the downloads panel; a streamed
+video joins the stitcher's queue and is rebuilt in its turn, because there is only one stitcher in
+the page and it can only do one at a time.
+
+### 📌 The list can stay open while you browse
+
+Firefox destroys a popup the instant the window loses focus, which makes it a poor thing to consult
+while you are actually looking at a page. **keep open** hands the list to a window of its own,
+which stays up, re-scans every second and a half, and merges what it finds in at the top — so
+scrolling a feed fills the list as new pictures load, with no scan button and no jumping: whatever
+row you are reading stays exactly where it is when new ones arrive above it.
+
+Following that tab **across a navigation** is the one thing `activeTab` cannot do — the grant is
+dropped the moment the tab loads something else. So the window carries a **follow every site**
+button that asks for access at the moment you press it, and never before. Decline it and the window
+still works; it simply goes stale when you navigate, and says so rather than quietly looking
+current. Unticking **keep open** hands the access back.
+
+Desktop only — Firefox for Android has no second window to put it in, so the tick is not offered
+there. And no extension can ask to be always-on-top, so against a maximised browser the window will
+sit behind it.
 
 ### 🧹 The page's own furniture stays out of the way
 

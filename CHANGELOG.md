@@ -3,6 +3,78 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
+## 白い熊 Media 1.0.1.13 — 2026-08-25
+
+Two things you could not do before: take more than one file at a time, and keep the list up while
+you browse the page underneath it.
+
+### Take several at once
+
+- **A tick box leads every row.** Tick as many as you like and the status line becomes
+  `3 of 12 selected · all · download 3`, which fetches the lot in one press. An **all** button
+  ticks or clears everything on screen in one go.
+- It is a **column of its own**, not a badge over the thumbnail — the thumbnail is a link with its
+  own job. Three actions per row, kept deliberately apart: the thumbnail opens the media full size,
+  the pill takes that one file, the tick box takes it among others.
+- **A row with no file behind it has its box disabled**, so the count can never promise more than
+  it can deliver.
+- **Ordinary files go straight to the downloads panel**; a streamed video joins the stitcher's
+  queue and is rebuilt in its turn. Each row is unticked as it is dispatched, so the button counts
+  down to what is left.
+- **Fixed on the way: two `save stream` pills pressed together used to lose one, silently.**
+  `stream.js` keeps its job in a single global and `start()` returns without a word when another is
+  already running. Every stream save now goes through a queue — which is also the only way a bulk
+  download could include streamed video at all.
+
+### The list can stay open
+
+- **A `keep open` tick at the top left** hands the list to a window of its own. Firefox destroys a
+  popup the instant the window loses focus, which makes it a poor thing to consult while you are
+  looking at a page; this one stays up.
+- **It re-scans every 1.5 seconds and merges what it finds in at the top**, so scrolling a feed
+  fills the list as new pictures load — no scan button, and nothing to press.
+- **The scan now skips what is already listed.** Re-snapshotting two dozen canvases twice a second
+  would have cost real CPU for no new information; a steady-state tick is a DOM walk and nothing
+  else.
+- **Arrivals do not shove what you are reading.** The scroll is anchored to the first row already
+  on screen, so new rows above it move the scrollbar and nothing else.
+- **The list resets when the tab moves to another page**, rather than silting up with media from
+  somewhere you are no longer looking. It keeps at most 200 rows.
+
+### Following, and the permission it costs
+
+- **`<all_urls>` is declared optional and is never required.** Installing asks for exactly what it
+  always did: `activeTab` and `downloads`.
+- **Only the `follow every site` button inside the standing window requests it**, at the moment it
+  is pressed. It lives there rather than in the popup for a concrete reason: a load handler is not
+  a user gesture, so the prompt cannot be raised on its own, and raising it from the popup would
+  mean the doorhanger destroying the very page waiting on the answer. Unticking `keep open` hands
+  the access back.
+- **Declined, the window still works.** `activeTab` is granted to the extension rather than to the
+  page that asked for it, so it travels to the detached window and holds until the tab navigates.
+  A feed that appends as you scroll keeps updating; a navigation is what breaks it.
+- **A stale list says so.** When the tab moves out of reach the bar says as much instead of leaving
+  the previous page's media looking current, and the list is kept rather than blanked — it is still
+  the last true answer.
+- **Desktop only.** Firefox for Android has no second window, so the tick is not offered there. No
+  WebExtension API grants always-on-top either, so against a maximised browser the window sits
+  behind it.
+
+### Under it
+
+- **`#status` is pinned at 29px** now that it carries the bulk bar, so nothing put in it can ever
+  push the list down again. The geometry is unchanged and re-measured:
+  `chrome=167 list=433 row=173 rows=2.50`.
+- **`tools/measure/`** is the harness that proves it — it renders the real `src/` in headless
+  Firefox behind a stubbed `chrome` API and prints the numbers onto the screenshot. It moved out of
+  gitignored scratch because CLAUDE.md now tells future sessions to run it.
+- **The AMO approval timeout is an hour**, up from half of one. Approval has repeatedly taken about
+  forty minutes; waiting costs nothing, and giving up early spends a version number AMO will never
+  accept again.
+- **`hidden` now actually hides.** `#controls { display: flex }` outranked the UA sheet's
+  `[hidden] { display: none }`, so on a page that could not be scanned the sort buttons showed
+  anyway.
+
 ## 白い熊 Media 1.0.1.11 — 2026-08-22
 
 ### Streamed video can be saved

@@ -94,8 +94,10 @@ if (SIGN) {
         'sign', '--channel=unlisted', `--source-dir=${SRC}`, `--artifacts-dir=${ARTIFACTS}`,
         // AMO approves an unlisted upload in its own time and web-ext gives up after a few
         // minutes by default — at which point the version number is spent even though the
-        // upload succeeded. Wait half an hour instead.
-        '--approval-timeout=1800000',
+        // upload succeeded, and AMO will never accept it again. Half an hour was not enough:
+        // approval on the sister forks has repeatedly taken about forty minutes. Wait a full
+        // hour, because waiting costs nothing and giving up costs a version.
+        '--approval-timeout=3600000',
     ], {
         env: {
             ...process.env,
