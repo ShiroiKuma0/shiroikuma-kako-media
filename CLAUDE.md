@@ -206,9 +206,13 @@ context, cookies and Referer:
 
 `direct` and `safeLinks` in `popup.js` hold this. They are `true` on the desktop and are relaxed on
 Android only by what the browser itself says: `tabs.Tab.kakoWg` — `""` on an ordinary tab, the
-profile name on a WireGuard tab (agreed with the Kako chat 2026-12-07; not built there yet at the
-time of writing). The key being present at all is the browser's promise that a tab opened from the
-popup inherits the context of the tab underneath. **No key means assume the worst.** Do not put a
+profile name on a WireGuard tab (agreed with the Kako chat 2026-12-07; in the browser from
+161.0.1+015, unverified on a device when this was written). The key being present at all is the
+browser's promise that what the popup opens stays in the context of the tab underneath: from that
+build the popup's own session carries the selected WireGuard tab's context, a `target="_blank"`
+link loads inside the popup view, and `tabs.create` makes a tab of the same profile. The same
+build answers `downloads.download` — GET and http/https only, the promise resolving at "started",
+no page cookies — through the tab's tunnel. **No key means assume the worst.** Do not put a
 popup-side load back on Android "because it worked on ordinary tabs".
 
 What nothing in a page can do: read a cross-origin file whose server sends no CORS headers. Those

@@ -3,6 +3,63 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
+## 白い熊 Media 1.0.1.15 — 2026-12-07
+
+Downloads work on Android, the add-on stays inside a WireGuard tab's tunnel, and the popup speaks
+Japanese.
+
+### Downloads on Android
+
+- **Fixed: the pill sat on `saving…` for ever, on every site.** Firefox for Android accepts a
+  `downloads.download` call and never answers it — GeckoView parks the request when the app
+  registers no download delegate, and the browser registers none. No file, no error.
+- **A file is now fetched inside the page and saved through a link there** (`src/page.js`), the
+  way a streamed video already was. It needs no new permission.
+- **The downloads API is the last resort on Android**, tried only when the page may not read the
+  file — another origin whose server sends no CORS headers.
+- **That last resort gets twelve seconds.** After that the pill says `failed` and its tooltip says
+  why, and it can be pressed again. An answer that arrives late still counts.
+- A bulk download takes the same path, row by row. The desktop is unchanged: files go straight to
+  the downloads panel as before.
+
+### Inside a WireGuard tab's tunnel
+
+- **Fixed: on a WireGuard tab of 白い熊 火狐 many rows showed `no preview`.** Such a tab is a
+  session context, and the browser routes by the context of each request. A request the popup made
+  itself had none: it left beside the tunnel, with another cookie jar, and the CDN refused the
+  stranger. It was a leak as well as a blank.
+- **On Android the popup now loads no media itself.** A preview the scan cannot snapshot — a
+  canvas tainted by cross-origin media — is fetched by the page, through the tab's tunnel and with
+  its cookies and Referer, and shrunk there.
+- **The thumbnail opens its full-size tab from the page**, not from the popup. A window a page
+  opens stays in its opener's context; a tab the popup opened was a plain one.
+- **A download is the page's own request**, for the same reason.
+- **What no page can read stays unread.** A file on another origin without CORS headers shows
+  `no preview` rather than being fetched in the open.
+- **The browser can lift this for ordinary tabs.** The add-on reads `kakoWg` from the tab — empty
+  on an ordinary tab, the profile's name on a WireGuard tab — and, where the key exists, lets an
+  ordinary tab's popup load previews itself again. A browser without the key is treated as if
+  every tab were a WireGuard tab.
+- The fetch asks with the page's cookies first and anonymously second: a CDN that answers
+  `Access-Control-Allow-Origin: *` refuses the first by rule.
+
+### English and Japanese
+
+- **Every string of the popup is translated** — pills, counts, the status line, the follow bar,
+  tooltips and failure reasons: 52 keys in `_locales/en` and `_locales/ja`, following the
+  browser's language. The add-on's description in the add-ons manager is translated too.
+- `stream.js` runs in the page and cannot translate, so its two own errors travel as codes and are
+  worded by the popup.
+
+### Under it
+
+- The geometry is re-measured in both languages and unchanged:
+  `chrome=167 list=433 row=173 rows=2.50 status=29 listTop=100`. `LOCALE=ja tools/measure/run.sh`
+  measures the Japanese popup.
+- Not yet confirmed on the phone at the time of release: the Android paths were exercised in a
+  simulation in headless Firefox, with an Android user agent and a downloads API that never
+  answers.
+
 ## 白い熊 Media 1.0.1.13 — 2026-08-25
 
 Two things you could not do before: take more than one file at a time, and keep the list up while
