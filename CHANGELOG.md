@@ -3,6 +3,39 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
+## 白い熊 Media 1.0.1.17 — 2026-12-07
+
+What a page embeds from another site is listed too, so that a film in a YouTube player is no longer
+simply absent.
+
+### Embedded from elsewhere
+
+- **A frame from another site gets a row of its own.** A film that plays in a YouTube or Vimeo
+  player is not in the page — it is that site's document in a frame, and the scan found no
+  `<video>` to list. An `<iframe>`, `<embed>` or `<object>` pointing at another host now shows as a
+  row marked `embedded`, in page order with everything else.
+- **The row says what the page says about it**: the site, the description the page gave the frame
+  (`title` or `aria-label`), and the address. Without a description the address takes its place.
+- **`open` takes you to the real page.** The embed address of YouTube, Vimeo and Dailymotion is
+  turned into the ordinary page behind it — the watch page, not the bare player. The pill and the
+  preview box both open it in a tab of its own.
+- **Listed and opened, never fetched.** Only the address the page itself wrote is read. The frame
+  is not entered, nothing is requested from its site, no permission is added, and the tick box of
+  such a row is disabled: there is no file to take.
+- **Adverts and trackers stay out of the way.** A frame under 160px either way is furniture, hidden
+  with the small pictures until `show all`.
+- **The status line counts them**: `4 items · 3 embedded · 2 hidden, newest first`. No button was
+  added.
+- On Android `open` goes through `tabs.create` where the browser keeps the new tab in the context
+  of the tab underneath (白い熊 火狐 from 161.0.1+015), and through the page otherwise.
+- A player that a page inserts only once its own play button is pressed is listed from then on.
+
+### Under it
+
+- Four more strings, in English and Japanese: 56 keys each.
+- The geometry is re-measured in both languages and unchanged:
+  `chrome=167 list=433 row=173 rows=2.50 status=29 listTop=100`.
+
 ## 白い熊 Media 1.0.1.15 — 2026-12-07
 
 Downloads work on Android, the add-on stays inside a WireGuard tab's tunnel, and the popup speaks
