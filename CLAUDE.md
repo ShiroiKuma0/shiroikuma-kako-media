@@ -77,6 +77,19 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 *detection* — more ways of finding the URL an element really offers — never the *scope*. No CSS
 background images, no `<audio>`, no network sniffing.
 
+**Embedded frames are listed and opened — never fetched, never downloaded** (白い熊, 2026-12-07).
+The one widening of that scope, asked for after a Guardian page whose film was a YouTube player
+showed nothing at all: without a row there is no telling that a video is embedded. An `<iframe>`,
+`<embed>` or `<object>` pointing at another host becomes a row of kind `embed`: the page's own
+description of it (`title` / `aria-label`), an **open** pill and a disabled tick box. The scan
+reads only the address the page itself wrote; it does not enter the frame, and needs no
+permission for it. `pageOf` turns the embed address of YouTube, Vimeo and Dailymotion into the
+ordinary page behind it, because a bare `/embed/` URL shows a player and nothing else. A frame
+under 160px either way — adverts, consent boxes, trackers — is furniture, hidden like the small
+pictures. Rows in the same list and a count in the status line, **no button**: 白い熊 chose that
+over a third pill, which does not fit beside the title. Do not fetch a thumbnail for such a row
+from the foreign site, and do not try to download from it.
+
 **Newest first, and no button.** The popup scans on open and reverses the list. Both are explicit
 requirements: 白い熊 does not want to press anything, and does not want to scroll to reach what was
 just on screen. Do not reintroduce a scan button or restore document order.

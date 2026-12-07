@@ -132,6 +132,16 @@ page, a download is the page's own request, and the thumbnail opens its full-siz
 page, which keeps it in the same tunnel. What no page can read — a file on another origin without
 CORS headers — shows "no preview" instead of being fetched in the open.
 
+### 🔗 It shows what is embedded from elsewhere
+
+A film that plays in a YouTube or Vimeo player is not in the page at all — it is another site's
+document in a frame, and no add-on can list what is inside. What the page does say is where that
+frame comes from. Each one gets a row marked **embedded**, with the description the page gave it
+and an **open** pill that takes you to its real page — the YouTube watch page rather than the bare
+player — so you can see that it is there and decide what to do with it. It is never fetched and
+never downloaded, and the frames of adverts and trackers are hidden with the rest of the page's
+furniture.
+
 ### 🇯🇵 English and Japanese
 
 Every string of the popup is translated; it follows the browser's language.

@@ -9,6 +9,7 @@ const ITEMS = [
   {url: "https://cdn.example.com/media/2026/08/another-picture-1600.png", kind: "image", w: 1600, h: 900, poster: null, thumb: PIX, furniture: false, stream: null},
   {url: "https://cdn.example.com/i/avatar-48.png", kind: "image", w: 48, h: 48, poster: null, thumb: PIX, furniture: true, stream: null},
   {url: "blob:https://example.com/deadbeef-0000-0000-0000-000000000000", kind: "video", w: 640, h: 360, poster: null, thumb: null, furniture: false, stream: null},
+  {url: "https://www.youtube.com/watch?v=DZTgLBZ9Zuc", kind: "embed", w: 960, h: 540, poster: null, thumb: null, furniture: false, stream: null, title: "A film embedded from another site"},
 ];
 
 window.chrome = {
@@ -18,6 +19,7 @@ window.chrome = {
     getURL: (p) => new URL(p, location.href).href,
   },
   tabs: {
+    create(o, cb) { if (cb) { cb({id: 8}); } },
     query(q, cb) { cb([{id: 7, windowId: 3, url: "https://example.com/gallery"}]); },
     executeScript(a, b, c) {
       const cb = typeof c === "function" ? c : (typeof b === "function" ? b : a);

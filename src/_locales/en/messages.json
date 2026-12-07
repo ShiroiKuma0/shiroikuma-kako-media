@@ -154,5 +154,17 @@
   },
   "errNoSegments": {
     "message": "No segments in the playlist."
+  },
+  "embed": {
+    "message": "embedded"
+  },
+  "open": {
+    "message": "open"
+  },
+  "openEmbedTitle": {
+    "message": "Open its own page in a new tab"
+  },
+  "countEmbedded": {
+    "message": "$1 embedded"
   }
 }

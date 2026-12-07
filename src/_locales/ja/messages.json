@@ -154,5 +154,17 @@
   },
   "errNoSegments": {
     "message": "再生リストに断片がありません。"
+  },
+  "embed": {
+    "message": "埋め込み"
+  },
+  "open": {
+    "message": "開く"
+  },
+  "openEmbedTitle": {
+    "message": "元のページを新しいタブで開きます"
+  },
+  "countEmbedded": {
+    "message": "埋め込み $1 件"
   }
 }

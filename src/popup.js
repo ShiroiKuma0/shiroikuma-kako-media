@@ -211,11 +211,58 @@ const scanCode = (known) => `
     } catch (err) { /* resource timing unavailable; blob rows simply stay dead */ }
     let nextManifest = 0;
 
+    // A player embedded from another site is a document of its own, closed to us — but its
+    // address is written here, in this page. Where the embed address of a known player has an
+    // ordinary page behind it, that page is what is worth opening: a bare /embed/ URL shows the
+    // player and nothing else.
+    const hostIs = (host, site) =>
+      host === site || host.slice(-(site.length + 1)) === "." + site;
+    const pageOf = (u) => {
+      const bits = u.pathname.split("/").filter(Boolean);
+      const host = u.hostname;
+      if ((hostIs(host, "youtube.com") || hostIs(host, "youtube-nocookie.com")) &&
+          bits[0] === "embed" && bits[1]) {
+        const list = u.searchParams.get("list");
+        if (bits[1] === "videoseries") {
+          return list ? "https://www.youtube.com/playlist?list=" + encodeURIComponent(list) : u.href;
+        }
+        return "https://www.youtube.com/watch?v=" + encodeURIComponent(bits[1]);
+      }
+      if (host === "player.vimeo.com" && bits[0] === "video" && bits[1]) {
+        return "https://vimeo.com/" + encodeURIComponent(bits[1]);
+      }
+      if (hostIs(host, "dailymotion.com") && bits[0] === "embed" && bits[1] === "video" && bits[2]) {
+        return "https://www.dailymotion.com/video/" + encodeURIComponent(bits[2]);
+      }
+      return u.href;
+    };
+
     const rows = [];
     const seen = new Set();
 
-    document.querySelectorAll("img, video").forEach((el) => {
-      if (el.tagName === "IMG") {
+    document.querySelectorAll("img, video, iframe, embed, object").forEach((el) => {
+      if (el.tagName === "IFRAME" || el.tagName === "EMBED" || el.tagName === "OBJECT") {
+        const raw = abs(el.getAttribute(el.tagName === "OBJECT" ? "data" : "src"));
+        let u = null;
+        try { u = raw ? new URL(raw) : null; } catch (e) { u = null; }
+        // Only what comes from somewhere else: a frame of the page's own site is the page.
+        if (!u || (u.protocol !== "https:" && u.protocol !== "http:") ||
+            u.hostname === location.hostname) {
+          return;
+        }
+        const url = pageOf(u);
+        if (seen.has(url) || KNOWN.has(url)) { return; }
+        seen.add(url);
+        const box = el.getBoundingClientRect();
+        const w = Math.round(box.width);
+        const h = Math.round(box.height);
+        // Adverts, consent boxes and trackers are frames too, and most are tiny or not drawn at
+        // all. Flagged like the small pictures, never dropped.
+        rows.push({ el: el, rec: { url: url, kind: "embed", w: w, h: h, poster: null, thumb: null,
+                                   furniture: w < 160 || h < 160, stream: null,
+                                   title: (el.getAttribute("title") ||
+                                           el.getAttribute("aria-label") || "").slice(0, 200) } });
+      } else if (el.tagName === "IMG") {
         // A <picture> wrapper often carries better sources than the <img> resolved to for the
         // slot it was rendered in.
         const candidates = [];
@@ -278,7 +325,7 @@ const scanCode = (known) => `
       const rec = rows[i].rec;
       if (el.tagName === "IMG") {
         if (el.complete) { rec.thumb = snap(el, el.naturalWidth, el.naturalHeight); }
-      } else if (el.readyState >= 2) {
+      } else if (el.tagName === "VIDEO" && el.readyState >= 2) {
         rec.thumb = snap(el, el.videoWidth, el.videoHeight);
       }
     }
@@ -558,6 +605,17 @@ const saveInPage = (item, pill) => {
   });
 };
 
+// A tab of its own for an address, in the context of the tab underneath. Where the browser cannot
+// promise that for a tab the popup opens, the page opens it instead.
+const openInTab = (url) => {
+  if (safeLinks && chrome.tabs && chrome.tabs.create) {
+    chrome.tabs.create({ url: url }, () => { void chrome.runtime.lastError; });
+    return;
+  }
+  const call = `void window.open(${JSON.stringify(url)}, "_blank", "noopener")`;
+  inject({ code: call }, () => { void chrome.runtime.lastError; });
+};
+
 /* ---- rows --------------------------------------------------------------------------------- */
 
 // Returns the node plus the two handles the list needs afterwards: the tick box, and whatever
@@ -568,7 +626,10 @@ const buildRow = (item) => {
 
   // A blob: URL belongs to the page's origin; there is no file behind it for us to fetch.
   const streamed = item.url.startsWith("blob:");
-  const savable = !streamed || Boolean(item.stream);
+  // Something embedded from another site is listed and opened, never fetched: there is no file
+  // of it that we can see.
+  const embedded = item.kind === "embed";
+  const savable = !embedded && (!streamed || Boolean(item.stream));
 
   const pick = document.createElement("input");
   pick.className = "pick";
@@ -586,17 +647,18 @@ const buildRow = (item) => {
   thumbLink.href = item.url;
   thumbLink.target = "_blank";
   thumbLink.rel = "noreferrer";
-  thumbLink.title = t("openTitle");
+  thumbLink.title = embedded ? t("openEmbedTitle") : t("openTitle");
   // Where a tab opened by the popup would be a plain one, the page opens it instead: a window a
-  // page opens stays in its opener's context, and so in its tunnel.
+  // page opens stays in its opener's context, and so in its tunnel. An embedded item always goes
+  // to a tab of its own — it is a page to browse, not a picture to look at.
   thumbLink.addEventListener("click", (event) => {
-    if (safeLinks) { return; }
+    if (safeLinks && !embedded) { return; }
     event.preventDefault();
-    const call = `void window.open(${JSON.stringify(item.url)}, "_blank", "noopener")`;
-    inject({ code: call }, () => { void chrome.runtime.lastError; });
+    openInTab(item.url);
   });
 
-  const noShot = () => placeholder(item.kind === "video" ? t("video") : t("noPreview"));
+  const noShot = () => placeholder(
+    embedded ? t("embed") : (item.kind === "video" ? t("video") : t("noPreview")));
   const showShot = (src) => {
     const img = document.createElement("img");
     img.alt = "";
@@ -631,7 +693,11 @@ const buildRow = (item) => {
   // again — or sweeping it up in a bulk download — must not start a second copy.
   let save = () => {};
 
-  if (streamed && item.stream) {
+  if (embedded) {
+    pill.textContent = t("open");
+    pill.title = t("openEmbedTitle");
+    pill.addEventListener("click", () => { openInTab(item.url); });
+  } else if (streamed && item.stream) {
     // There is no file, but there is a recipe for one.
     pill.textContent = t("saveStream");
     pill.title = t("rebuildTitle", item.stream.slice(0, 90));
@@ -658,10 +724,11 @@ const buildRow = (item) => {
   const meta = document.createElement("div");
   meta.className = "meta";
 
-  if (item.w && item.h) {
+  // An embedded item says what it is even when its frame is not drawn and has no size to give.
+  if ((item.w && item.h) || embedded) {
     const size = document.createElement("span");
     size.className = "size";
-    size.textContent = `${t(item.kind)} · ${item.w}×${item.h}`;
+    size.textContent = item.w && item.h ? `${t(item.kind)} · ${item.w}×${item.h}` : t(item.kind);
     meta.appendChild(size);
   }
 
@@ -679,15 +746,20 @@ const buildRow = (item) => {
   origin.textContent = parts.origin;
   meta.appendChild(origin);
 
+  // An embedded item has no filename worth reading. What says what it is, is the description the
+  // page gave its frame; the address — query included, which for a watch page IS the address —
+  // comes after it, or instead of it when the page gave none.
+  const rest = item.url.slice(parts.origin.length);
   const file = document.createElement("span");
   file.className = "file";
-  file.textContent = `.../${parts.name}`;
+  file.textContent = embedded ? (item.title || rest) : `.../${parts.name}`;
   meta.appendChild(file);
 
-  if (parts.query) {
+  const tail = embedded ? (item.title ? rest : "") : (parts.query ? `…${parts.query}` : "");
+  if (tail) {
     const trash = document.createElement("span");
     trash.className = "trash";
-    trash.textContent = `…${parts.query}`;
+    trash.textContent = tail;
     meta.appendChild(trash);
   }
 
@@ -752,9 +824,11 @@ const place = (toTop) => {
   }
 
   const videos = shown.filter((row) => row.item.kind === "video").length;
+  const embeds = shown.filter((row) => row.item.kind === "embed").length;
   const hidden = rows.length - shown.length;
   countText = t(shown.length === 1 ? "countItem" : "countItems", shown.length) +
               (videos ? ` · ${t(videos === 1 ? "countVideo" : "countVideos", videos)}` : "") +
+              (embeds ? ` · ${t("countEmbedded", embeds)}` : "") +
               (hidden ? ` · ${t("countHidden", hidden)}` : "") + t("countJoin") +
               (byLargest ? t("largestFirst") : t("newestFirst"));
   sortButton.textContent = byLargest ? t("newest") : t("largest");
