@@ -15,3 +15,4 @@ tools/measure/*.png
 tools/measure/render.html
 tools/measure/popup.css
 tools/measure/popup.js
+tools/measure/messages.js

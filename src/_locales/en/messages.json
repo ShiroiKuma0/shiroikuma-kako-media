@@ -1,0 +1,158 @@
+{
+  "description": {
+    "message": "Lists the images and videos on the page and opens the one you pick in a new tab, where you decide whether to keep it — for 白い熊 火狐 on the desktop and on Android."
+  },
+  "keepOpen": {
+    "message": "keep open"
+  },
+  "keepOpenTitle": {
+    "message": "Open the list in a window of its own, which stays up while you browse"
+  },
+  "showAll": {
+    "message": "show all"
+  },
+  "hideExtras": {
+    "message": "hide extras"
+  },
+  "largest": {
+    "message": "largest"
+  },
+  "newest": {
+    "message": "newest"
+  },
+  "scanning": {
+    "message": "Scanning…"
+  },
+  "all": {
+    "message": "all"
+  },
+  "none": {
+    "message": "none"
+  },
+  "download": {
+    "message": "download"
+  },
+  "downloadN": {
+    "message": "download $1"
+  },
+  "saved": {
+    "message": "saved"
+  },
+  "saving": {
+    "message": "saving…"
+  },
+  "failed": {
+    "message": "failed"
+  },
+  "reading": {
+    "message": "reading…"
+  },
+  "fetching": {
+    "message": "fetching…"
+  },
+  "starting": {
+    "message": "starting…"
+  },
+  "queued": {
+    "message": "queued…"
+  },
+  "saveStream": {
+    "message": "save stream"
+  },
+  "noFile": {
+    "message": "no file"
+  },
+  "pickTitle": {
+    "message": "Include in a bulk download"
+  },
+  "pickNothingTitle": {
+    "message": "Nothing here to download"
+  },
+  "openTitle": {
+    "message": "Open full size in a new tab"
+  },
+  "rebuildTitle": {
+    "message": "Rebuild it from its segments — $1"
+  },
+  "noManifestTitle": {
+    "message": "Streamed in pieces, and the page fetched no manifest we can see — nothing to save."
+  },
+  "noPreview": {
+    "message": "no preview"
+  },
+  "video": {
+    "message": "video"
+  },
+  "image": {
+    "message": "image"
+  },
+  "selected": {
+    "message": "$1 of $2 selected"
+  },
+  "countItem": {
+    "message": "$1 item"
+  },
+  "countItems": {
+    "message": "$1 items"
+  },
+  "countVideo": {
+    "message": "$1 video"
+  },
+  "countVideos": {
+    "message": "$1 videos"
+  },
+  "countHidden": {
+    "message": "$1 hidden"
+  },
+  "countJoin": {
+    "message": ", "
+  },
+  "largestFirst": {
+    "message": "largest first"
+  },
+  "newestFirst": {
+    "message": "newest first"
+  },
+  "staleTab": {
+    "message": "Cannot see that tab — follow every site would fix it."
+  },
+  "followingFront": {
+    "message": "Following whichever tab is in front."
+  },
+  "thisTabOnly": {
+    "message": "This tab only — it goes stale when you navigate."
+  },
+  "stopFollowing": {
+    "message": "stop following"
+  },
+  "followEvery": {
+    "message": "follow every site"
+  },
+  "nothingHere": {
+    "message": "No images or videos here."
+  },
+  "cannotScan": {
+    "message": "This page cannot be scanned."
+  },
+  "nothingOnPage": {
+    "message": "No images or videos on this page."
+  },
+  "whyUnreadable": {
+    "message": "The page may not read this file."
+  },
+  "whyGone": {
+    "message": "The page went away."
+  },
+  "whyUnreachable": {
+    "message": "The page cannot be reached."
+  },
+  "noAnswer": {
+    "message": "The browser did not answer the download request."
+  },
+  "errNoRendition": {
+    "message": "No rendition in the master playlist."
+  },
+  "errNoSegments": {
+    "message": "No segments in the playlist."
+  }
+}

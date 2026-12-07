@@ -7,21 +7,21 @@
 </head>
 <body>
   <h1>白い熊 Media</h1>
-  <label id="persist" title="Open the list in a window of its own, which stays up while you browse">
-    <input type="checkbox" id="persistbox"> keep open
+  <label id="persist" data-i18n-title="keepOpenTitle" title="Open the list in a window of its own, which stays up while you browse">
+    <input type="checkbox" id="persistbox"> <span data-i18n="keepOpen">keep open</span>
   </label>
   <div id="controls" hidden>
-    <button id="showall" type="button" hidden>show all</button>
-    <button id="sort" type="button">largest</button>
+    <button id="showall" type="button" hidden data-i18n="showAll">show all</button>
+    <button id="sort" type="button" data-i18n="largest">largest</button>
   </div>
   <div id="status">
-    <span id="statusText">Scanning…</span>
-    <button id="pickall" type="button" hidden>all</button>
-    <button id="getpicked" type="button" hidden>download</button>
+    <span id="statusText" data-i18n="scanning">Scanning…</span>
+    <button id="pickall" type="button" hidden data-i18n="all">all</button>
+    <button id="getpicked" type="button" hidden data-i18n="download">download</button>
   </div>
   <div id="follow" hidden>
     <span id="followText"></span>
-    <button id="followbtn" type="button">follow every site</button>
+    <button id="followbtn" type="button" data-i18n="followEvery">follow every site</button>
   </div>
   <div id="mediaList">
     <ul id="mediaItems"></ul>

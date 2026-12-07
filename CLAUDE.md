@@ -44,6 +44,8 @@ Wayback Machine archived from AMO on 2025-03-06, and still installed in the Fire
 | `src/manifest.json`      | the real manifest; the build stamps `version` into it                   |
 | `src/popup.html/.js/.css`| the popup                                                               |
 | `src/stream.js`          | the HLS stitcher, injected **into the page** (see below)                |
+| `src/page.js`            | fetches previews and whole files **in the page** (see below)            |
+| `src/_locales/{en,ja}/`  | every string the popup shows; the two key sets must be identical        |
 | `src/icons/icon*.png`    | generated — never hand-edit                                             |
 | `graphics/icon.svg`      | the icon master, with every coordinate's provenance in its header       |
 | `graphics/make-icons.py` | regenerates `src/icons/` and `graphics/icon-512.png`. Needs `rsvg-convert` |
@@ -95,7 +97,8 @@ inherit` in the shared paint rule resets `line-height`, so they carry an explici
 
 **Re-measure after touching any of it.** `tools/measure/run.sh` renders the real
 `src/popup.html` and `src/popup.js` in headless Firefox behind a stubbed `chrome`, and prints
-`chrome=167 list=433 row=173 rows=2.50 status=29 listTop=100` onto the screenshot. It ticks two
+`chrome=167 list=433 row=173 rows=2.50 status=29 listTop=100` onto the screenshot (`LOCALE=ja` for
+the Japanese strings). It ticks two
 rows first, because a status line carrying the bulk bar is the tallest that line ever gets.
 
 **The tick box is a leading column, not an overlay.** 18px plus the 12px gap, taken off the URL
@@ -176,6 +179,54 @@ Covered: plain and AES-128 HLS, byte ranges, `#EXT-X-MAP`, master-playlist rendi
 fattest, matching the rule everywhere else). A server answering `200` to a `Range` request is
 detected and sliced locally — without that guard the output is silently corrupt. Not covered: DASH
 stitching, DRM.
+
+## `src/page.js` — on Android the popup asks the network for nothing itself
+
+Two facts about 白い熊 火狐 on Android, both read from its source on 2026-12-07:
+
+- **`downloads.download` is accepted and never answered.** GeckoView parks the request when the app
+  registers no `WebExtension.DownloadDelegate`, and Fenix registers none — no id, no error, a pill
+  stuck on "saving…" on every site. The Kako chat was asked to add the delegate.
+- **A request the popup makes is not the tab's.** A WireGuard tab is a session context
+  (`kako-wg:<profile>`), and the proxy filter routes by the channel's context alone. The popup's
+  session has none, so an `<img>` of its own, and a tab opened by its own `target="_blank"` link,
+  go out **beside the tunnel** with another cookie jar. That is a leak, and it is also why such a
+  tab showed "no preview" for item after item: the CDN refused the stranger.
+
+So on Android everything is fetched **inside the page** by `page.js`, where it carries the tab's
+context, cookies and Referer:
+
+- **Previews**: the scan's canvas snapshot first; where the canvas is tainted, `page.js` fetches the
+  image (CORS) and shrinks it. No answer means "no preview" — never a load from the popup.
+- **Downloads**: `page.js` fetches the file and clicks a `blob:` link. Only when the page may not
+  read it (another origin, no CORS headers) is the downloads API tried, with a 12 s timeout
+  (`API_TIMEOUT`) so that silence reads "failed". On Android the API is the **last** resort, never
+  the first.
+- **The thumbnail** is opened by `window.open` in the page, not by the popup's link.
+
+`direct` and `safeLinks` in `popup.js` hold this. They are `true` on the desktop and are relaxed on
+Android only by what the browser itself says: `tabs.Tab.kakoWg` — `""` on an ordinary tab, the
+profile name on a WireGuard tab (agreed with the Kako chat 2026-12-07; not built there yet at the
+time of writing). The key being present at all is the browser's promise that a tab opened from the
+popup inherits the context of the tab underneath. **No key means assume the worst.** Do not put a
+popup-side load back on Android "because it worked on ordinary tabs".
+
+What nothing in a page can do: read a cross-origin file whose server sends no CORS headers. Those
+previews stay empty on a WireGuard tab, and those downloads depend on the browser's delegate.
+
+`fetch` tries `credentials: "include"` first and `"omit"` second, in that order on purpose: the
+first is the request the page itself made, and a CDN answering `Access-Control-Allow-Origin: *`
+refuses exactly that one by rule.
+
+## Strings
+
+Every string the popup shows is a key in `src/_locales/en/messages.json` and
+`src/_locales/ja/messages.json`, read through `t()`; `popup.html` names its keys in `data-i18n` /
+`data-i18n-title`. A string added in one file and not the other is a build that is not done.
+`stream.js` and `page.js` run in the page and cannot translate, so `stream.js` names its own two
+errors by code (`STREAM_ERRORS`). Measure both languages — `LOCALE=ja tools/measure/run.sh popup` —
+the gates hold in both, and the Japanese controls sit 4px clear of the title, so a longer word
+there needs a look.
 
 ## Open threads
 

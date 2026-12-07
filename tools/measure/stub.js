@@ -24,6 +24,14 @@ window.chrome = {
       if (typeof cb === "function") { cb([ITEMS.slice()]); }
     },
   },
+  // messages.js is written by run.sh from src/_locales/$LOCALE, so both languages can be measured.
+  i18n: {
+    getMessage(key, subs) {
+      const m = (window.__messages || {})[key];
+      if (!m) { return ""; }
+      return m.message.replace(/\$(\d)/g, (all, n) => (subs || [])[n - 1] || "");
+    },
+  },
   downloads: {download(o, cb) { if (cb) { cb(1); } }},
   extension: {getViews: () => []},
   permissions: {

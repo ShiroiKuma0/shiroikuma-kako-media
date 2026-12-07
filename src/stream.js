@@ -156,13 +156,13 @@
     let text = await (await get(url)).text();
     if (text.indexOf("#EXT-X-STREAM-INF") !== -1) {
       const variant = pickVariant(text, url);
-      if (!variant) { throw new Error("no rendition in the master playlist"); }
+      if (!variant) { throw new Error("no-rendition"); }
       url = variant;
       text = await (await get(url)).text();
     }
 
     const { segments, map } = parseMedia(text, url);
-    if (!segments.length) { throw new Error("no segments in the playlist"); }
+    if (!segments.length) { throw new Error("no-segments"); }
 
     state.phase = "fetching";
     state.total = segments.length;

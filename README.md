@@ -117,6 +117,25 @@ can show through at the edges.
 `browser_specific_settings.gecko_android` is declared, so the popup opens from the toolbar in
 白い熊 火狐 on Android exactly as it does on the desktop.
 
+On Android the popup asks the network for nothing itself: previews and downloads are fetched
+**inside the page**. Firefox for Android accepts a `downloads.download` call and never answers it,
+so a file is fetched by the page and saved through a link there; the downloads API is only the
+last resort, for a file on another origin whose server sends no CORS headers, and it is given
+twelve seconds before the pill says "failed" rather than "saving…" for ever.
+
+### 🛡 It stays inside a WireGuard tab's tunnel
+
+A WireGuard tab of 白い熊 火狐 sends its requests through its tunnel — and a request made by an
+add-on's popup is not the tab's: it would leave beside the tunnel, with another cookie jar. So on
+such a tab nothing is loaded by the popup. A preview the page cannot snapshot is fetched by the
+page, a download is the page's own request, and the thumbnail opens its full-size tab from the
+page, which keeps it in the same tunnel. What no page can read — a file on another origin without
+CORS headers — shows "no preview" instead of being fetched in the open.
+
+### 🇯🇵 English and Japanese
+
+Every string of the popup is translated; it follows the browser's language.
+
 ### 🔍 It finds what upstream missed
 
 Upstream read `el.src || el.currentSrc`, which is whatever the browser resolved for the slot it was

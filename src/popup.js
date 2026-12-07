@@ -12,6 +12,31 @@ const STANDING = new URLSearchParams(location.search).has("standing");
 window.__skStanding = STANDING;
 if (STANDING) { document.documentElement.classList.add("standing"); }
 
+// Every string the popup shows, in the browser's language: _locales/en and _locales/ja, which
+// must hold the same keys. popup.html carries the English as a fallback and names its keys in
+// data-i18n / data-i18n-title.
+const t = (key, ...subs) =>
+  (chrome.i18n && chrome.i18n.getMessage(key, subs.map(String))) || key;
+document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+
+// The user agent is Firefox's own here, and it is the only signal there is.
+const ANDROID = navigator.userAgent.indexOf("Android") !== -1;
+
+// May the popup itself ask the network for a media URL — an <img> of its own — and may it open a
+// tab itself? On the desktop, yes, as it always has. On Android the tab may be a WireGuard tab of
+// 白い熊 火狐, whose requests leave through its tunnel, and a request the popup makes is not the
+// tab's: it has no session context, so it goes out beside the tunnel and with another cookie jar,
+// and so does a tab the popup opens. There, everything is fetched inside the page instead
+// (page.js), where it is the tab's own.
+//
+// 白い熊 火狐 says which kind of tab it is: `kakoWg` on a tabs.Tab is "" on an ordinary tab and the
+// profile's name on a WireGuard tab. A browser that has the key at all also gives a tab opened
+// from the popup the context of the tab underneath. No key means a browser that cannot say, and
+// then the worst is assumed. Both are settled before the first scan (see the bottom of the file).
+let direct = !ANDROID;
+let safeLinks = !ANDROID;
+
 // Following a page ACROSS a navigation is the one thing activeTab cannot do: the grant is dropped
 // the moment the tab loads something else. Declared optional, never required, so a fresh install
 // still asks for nothing beyond activeTab and downloads — this is requested only if the standing
@@ -315,8 +340,17 @@ const preview = (item) => {
   // The captured frame if we got one; a video's poster if not; the image itself as a last
   // resort, which is also the case that a hotlink-protected CDN will refuse.
   if (item.thumb) { return item.thumb; }
+  if (!direct) { return null; }
   if (item.poster) { return item.poster; }
   return item.kind === "image" ? item.url : null;
+};
+
+// What page.js is asked to fetch instead, where the popup may not: the same choice, minus what no
+// fetch can read.
+const previewSource = (item) => {
+  if (item.thumb || direct) { return null; }
+  if (item.poster) { return item.poster; }
+  return item.kind === "image" && !item.url.startsWith("blob:") ? item.url : null;
 };
 
 const placeholder = (text) => {
@@ -351,22 +385,25 @@ let streamRunning = false;
 // readable and lets it use ordinary regular expressions; it also runs in the page, which is what
 // makes the CDN answer at all and what lets the work outlive the popup — and the popup dies the
 // moment the window loses focus, which for a video of any size it will.
+const STREAM_ERRORS = { "no-rendition": "errNoRendition", "no-segments": "errNoSegments" };
+
 const poll = (pill, done) => {
   inject({ code: "window.__skMedia.progress()" }, (results) => {
     if (chrome.runtime.lastError || !results || !results[0]) { done(); return; }
     const p = results[0];
-    if (p.phase === "done") { pill.textContent = "saved"; done(); return; }
+    if (p.phase === "done") { pill.textContent = t("saved"); done(); return; }
     if (p.phase === "error") {
-      pill.textContent = "failed";
-      pill.title = p.error || "";
+      pill.textContent = t("failed");
+      // stream.js runs in the page and cannot translate; it names the two errors that are its own.
+      pill.title = STREAM_ERRORS[p.error] ? t(STREAM_ERRORS[p.error]) : (p.error || "");
       pill.disabled = false;
       done();
       return;
     }
-    if (p.phase === "manifest") { pill.textContent = "reading…"; }
-    else if (p.phase === "saving") { pill.textContent = "saving…"; }
+    if (p.phase === "manifest") { pill.textContent = t("reading"); }
+    else if (p.phase === "saving") { pill.textContent = t("saving"); }
     else if (p.phase === "fetching") {
-      pill.textContent = p.total ? `${Math.round((100 * p.done) / p.total)}%` : "fetching…";
+      pill.textContent = p.total ? `${Math.round((100 * p.done) / p.total)}%` : t("fetching");
     }
     setTimeout(() => { poll(pill, done); }, 500);
   });
@@ -385,10 +422,10 @@ const runNextStream = () => {
   streamRunning = true;
   const pill = job.pill;
   const finish = () => { runNextStream(); };
-  pill.textContent = "starting…";
+  pill.textContent = t("starting");
   inject({ file: "stream.js" }, () => {
     if (chrome.runtime.lastError) {
-      pill.textContent = "failed";
+      pill.textContent = t("failed");
       pill.title = chrome.runtime.lastError.message;
       pill.disabled = false;
       finish();
@@ -402,9 +439,123 @@ const runNextStream = () => {
 
 const saveStream = (item, pill) => {
   pill.disabled = true;
-  pill.textContent = streamRunning ? "queued…" : "starting…";
+  pill.textContent = streamRunning ? t("queued") : t("starting");
   streamQueue.push({ item: item, pill: pill });
   if (!streamRunning) { runNextStream(); }
+};
+
+/* ---- fetched in the page: previews and files ------------------------------------------------ */
+
+// Only the newest few, as in the scan, and for the same reason.
+const THUMB_CAP = 24;
+const thumbWaiters = new Map();
+let thumbPolling = false;
+
+const failThumbs = () => {
+  thumbWaiters.forEach((list) => { list.forEach((set) => { set(null); }); });
+  thumbWaiters.clear();
+  thumbPolling = false;
+};
+
+const pollThumbs = () => {
+  inject({ code: "window.__skPage.collect()" }, (results) => {
+    // The page went away, and page.js with it: nothing more is coming.
+    if (chrome.runtime.lastError || !results || !results[0]) { failThumbs(); return; }
+    const answer = results[0];
+    Object.keys(answer.done).forEach((url) => {
+      (thumbWaiters.get(url) || []).forEach((set) => { set(answer.done[url]); });
+      thumbWaiters.delete(url);
+    });
+    if (answer.pending === 0 || thumbWaiters.size === 0) { failThumbs(); return; }
+    setTimeout(pollThumbs, 400);
+  });
+};
+
+// `fresh` is newest first. Each row that has no preview and may not load one itself says which
+// URL would do (`wanted`); page.js fetches those as the page and the row is filled in when its
+// answer arrives.
+const fetchThumbs = (fresh) => {
+  const asking = [];
+  fresh.forEach((row) => {
+    if (!row.wanted) { return; }
+    if (asking.length >= THUMB_CAP) { row.setThumb(null); return; }
+    asking.push(row);
+  });
+  if (!asking.length) { return; }
+  const giveUp = () => { asking.forEach((row) => { row.setThumb(null); }); };
+  inject({ file: "page.js" }, () => {
+    if (chrome.runtime.lastError) { giveUp(); return; }
+    const urls = asking.map((row) => row.wanted);
+    inject({ code: `window.__skPage.thumbs(${JSON.stringify(urls)})` }, () => {
+      if (chrome.runtime.lastError) { giveUp(); return; }
+      asking.forEach((row) => {
+        if (!thumbWaiters.has(row.wanted)) { thumbWaiters.set(row.wanted, []); }
+        thumbWaiters.get(row.wanted).push(row.setThumb);
+      });
+      if (!thumbPolling) { thumbPolling = true; pollThumbs(); }
+    });
+  });
+};
+
+// How long the downloads API gets to answer where it is known not to. Firefox for Android accepts
+// the call and, with no download delegate in the app, parks it for ever: no id, no error.
+const API_TIMEOUT = 12000;
+
+const saveByApi = (item, pill, why) => {
+  const opts = { url: item.url };
+  const name = nameFrom(item.url);
+  if (name) { opts.filename = name; }
+  let timer = null;
+  if (ANDROID) {
+    timer = setTimeout(() => {
+      timer = null;
+      pill.textContent = t("failed");
+      pill.title = (why ? `${t(why)} ` : "") + t("noAnswer");
+      pill.disabled = false;
+    }, API_TIMEOUT);
+  }
+  chrome.downloads.download(opts, (id) => {
+    // An answer that comes after the timeout is still the answer.
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    if (chrome.runtime.lastError || id === undefined) {
+      pill.textContent = t("failed");
+      pill.title = chrome.runtime.lastError ? chrome.runtime.lastError.message : "";
+      pill.disabled = false;
+    } else {
+      pill.textContent = t("saved");
+      pill.title = "";
+      pill.disabled = true;
+    }
+  });
+};
+
+// The file is fetched by the page and saved through a blob: link there. When the page may not
+// read it — another origin, no CORS headers — the downloads API is what is left; in 白い熊 火狐 that
+// is the browser's own download, which is given the tab's context on its side.
+let saveSeq = 0;
+
+const pollSave = (id, item, pill) => {
+  inject({ code: `window.__skPage.progress(${JSON.stringify(id)})` }, (results) => {
+    if (chrome.runtime.lastError || !results || !results[0]) {
+      saveByApi(item, pill, "whyGone");
+      return;
+    }
+    const p = results[0];
+    if (p.phase === "done") { pill.textContent = t("saved"); return; }
+    if (p.phase === "error") { saveByApi(item, pill, "whyUnreadable"); return; }
+    setTimeout(() => { pollSave(id, item, pill); }, 400);
+  });
+};
+
+const saveInPage = (item, pill) => {
+  saveSeq += 1;
+  const id = `save${saveSeq}`;
+  inject({ file: "page.js" }, () => {
+    if (chrome.runtime.lastError) { saveByApi(item, pill, "whyUnreachable"); return; }
+    const call = `window.__skPage.save(${JSON.stringify(id)}, ${JSON.stringify(item.url)}, ` +
+                 `${JSON.stringify(nameFrom(item.url) || "")})`;
+    inject({ code: call }, () => { pollSave(id, item, pill); });
+  });
 };
 
 /* ---- rows --------------------------------------------------------------------------------- */
@@ -423,7 +574,7 @@ const buildRow = (item) => {
   pick.className = "pick";
   pick.type = "checkbox";
   pick.disabled = !savable;
-  pick.title = savable ? "Include in a bulk download" : "Nothing here to download";
+  pick.title = savable ? t("pickTitle") : t("pickNothingTitle");
   li.appendChild(pick);
 
   const shot = document.createElement("div");
@@ -435,10 +586,18 @@ const buildRow = (item) => {
   thumbLink.href = item.url;
   thumbLink.target = "_blank";
   thumbLink.rel = "noreferrer";
-  thumbLink.title = "Open full size in a new tab";
+  thumbLink.title = t("openTitle");
+  // Where a tab opened by the popup would be a plain one, the page opens it instead: a window a
+  // page opens stays in its opener's context, and so in its tunnel.
+  thumbLink.addEventListener("click", (event) => {
+    if (safeLinks) { return; }
+    event.preventDefault();
+    const call = `void window.open(${JSON.stringify(item.url)}, "_blank", "noopener")`;
+    inject({ code: call }, () => { void chrome.runtime.lastError; });
+  });
 
-  const src = preview(item);
-  if (src) {
+  const noShot = () => placeholder(item.kind === "video" ? t("video") : t("noPreview"));
+  const showShot = (src) => {
     const img = document.createElement("img");
     img.alt = "";
     img.loading = "lazy";
@@ -446,12 +605,22 @@ const buildRow = (item) => {
     // A CDN that checks Referer answers a moz-extension:// request with 403; say so rather
     // than leaving a broken-image glyph.
     img.addEventListener("error", () => {
-      thumbLink.replaceChildren(placeholder("no preview"));
+      thumbLink.replaceChildren(placeholder(t("noPreview")));
     });
-    thumbLink.appendChild(img);
+    thumbLink.replaceChildren(img);
+  };
+
+  // A preview the page has to fetch arrives later, through setThumb.
+  const wanted = previewSource(item);
+  const src = preview(item);
+  if (src) {
+    showShot(src);
   } else {
-    thumbLink.appendChild(placeholder(item.kind === "video" ? "video" : "no preview"));
+    thumbLink.appendChild(wanted ? placeholder("…") : noShot());
   }
+  const setThumb = (data) => {
+    if (data) { showShot(data); } else { thumbLink.replaceChildren(noShot()); }
+  };
   shot.appendChild(thumbLink);
 
   const pill = document.createElement("button");
@@ -464,31 +633,22 @@ const buildRow = (item) => {
 
   if (streamed && item.stream) {
     // There is no file, but there is a recipe for one.
-    pill.textContent = "save stream";
-    pill.title = `Rebuild it from its segments — ${item.stream.slice(0, 90)}`;
+    pill.textContent = t("saveStream");
+    pill.title = t("rebuildTitle", item.stream.slice(0, 90));
     save = () => { if (!pill.disabled) { saveStream(item, pill); } };
   } else if (streamed) {
     pill.disabled = true;
-    pill.textContent = "no file";
-    pill.title = "Streamed in pieces, and the page fetched no manifest we can see — nothing to save.";
+    pill.textContent = t("noFile");
+    pill.title = t("noManifestTitle");
   } else {
-    pill.textContent = "download";
+    pill.textContent = t("download");
     save = () => {
       if (pill.disabled) { return; }
       pill.disabled = true;
-      pill.textContent = "saving…";
-      const opts = { url: item.url };
-      const name = nameFrom(item.url);
-      if (name) { opts.filename = name; }
-      chrome.downloads.download(opts, (id) => {
-        if (chrome.runtime.lastError || id === undefined) {
-          pill.textContent = "failed";
-          pill.title = chrome.runtime.lastError ? chrome.runtime.lastError.message : "";
-          pill.disabled = false;
-        } else {
-          pill.textContent = "saved";
-        }
-      });
+      pill.textContent = t("saving");
+      // Not a question of `direct`: on Android the downloads API is the last resort whatever
+      // the tab is, because it may never answer.
+      if (ANDROID) { saveInPage(item, pill); } else { saveByApi(item, pill, ""); }
     };
   }
   pill.addEventListener("click", () => { save(); });
@@ -501,7 +661,7 @@ const buildRow = (item) => {
   if (item.w && item.h) {
     const size = document.createElement("span");
     size.className = "size";
-    size.textContent = `${item.kind} · ${item.w}×${item.h}`;
+    size.textContent = `${t(item.kind)} · ${item.w}×${item.h}`;
     meta.appendChild(size);
   }
 
@@ -532,7 +692,7 @@ const buildRow = (item) => {
   }
 
   li.appendChild(meta);
-  return { node: li, pick: pick, save: save, savable: savable };
+  return { node: li, pick: pick, save: save, savable: savable, wanted: wanted, setThumb: setThumb };
 };
 
 /* ---- the list ----------------------------------------------------------------------------- */
@@ -555,11 +715,11 @@ const refreshBulk = () => {
   const picked = pickable.filter((row) => row.pick.checked);
 
   pickAllButton.hidden = pickable.length === 0;
-  pickAllButton.textContent = picked.length === pickable.length ? "none" : "all";
+  pickAllButton.textContent = picked.length === pickable.length ? t("none") : t("all");
   getPickedButton.hidden = picked.length === 0;
-  getPickedButton.textContent = `download ${picked.length}`;
+  getPickedButton.textContent = t("downloadN", picked.length);
   statusText.textContent = picked.length
-    ? `${picked.length} of ${pickable.length} selected`
+    ? t("selected", picked.length, pickable.length)
     : countText;
 };
 
@@ -593,12 +753,12 @@ const place = (toTop) => {
 
   const videos = shown.filter((row) => row.item.kind === "video").length;
   const hidden = rows.length - shown.length;
-  countText = `${shown.length} ${shown.length === 1 ? "item" : "items"}` +
-              (videos ? ` · ${videos} video${videos === 1 ? "" : "s"}` : "") +
-              (hidden ? ` · ${hidden} hidden` : "") + ", " +
-              (byLargest ? "largest first" : "newest first");
-  sortButton.textContent = byLargest ? "newest" : "largest";
-  showAllButton.textContent = showAll ? "hide extras" : "show all";
+  countText = t(shown.length === 1 ? "countItem" : "countItems", shown.length) +
+              (videos ? ` · ${t(videos === 1 ? "countVideo" : "countVideos", videos)}` : "") +
+              (hidden ? ` · ${t("countHidden", hidden)}` : "") + t("countJoin") +
+              (byLargest ? t("largestFirst") : t("newestFirst"));
+  sortButton.textContent = byLargest ? t("newest") : t("largest");
+  showAllButton.textContent = showAll ? t("hideExtras") : t("showAll");
   refreshBulk();
 };
 
@@ -659,9 +819,8 @@ const closeStanding = (view) => {
 };
 
 // Android has one window and no way to open a second, so the tick box would be a button that
-// cannot work. The user agent is Firefox's own here, and it is the only signal there is.
-const CAN_DETACH = Boolean(chrome.windows && chrome.windows.create) &&
-                   navigator.userAgent.indexOf("Android") === -1;
+// cannot work.
+const CAN_DETACH = Boolean(chrome.windows && chrome.windows.create) && !ANDROID;
 
 if (!STANDING) {
   if (!CAN_DETACH) {
@@ -723,7 +882,7 @@ const setStale = (value) => {
   if (stale === value) { return; }
   stale = value;
   if (stale) {
-    followText.textContent = "Cannot see that tab — follow every site would fix it.";
+    followText.textContent = t("staleTab");
   } else {
     showFollow();
   }
@@ -731,9 +890,9 @@ const setStale = (value) => {
 
 const showFollow = () => {
   followText.textContent = following
-    ? "Following whichever tab is in front."
-    : "This tab only — it goes stale when you navigate.";
-  followButton.textContent = following ? "stop following" : "follow every site";
+    ? t("followingFront")
+    : t("thisTabOnly");
+  followButton.textContent = following ? t("stopFollowing") : t("followEvery");
 };
 
 const applyScan = (found, replace) => {
@@ -747,8 +906,10 @@ const applyScan = (found, replace) => {
   // arrivals land above what is already there rather than at the bottom out of sight.
   const fresh = found.slice().reverse().map((item) => {
     const row = buildRow(item);
-    return { item: item, node: row.node, pick: row.pick, save: row.save, savable: row.savable };
+    return { item: item, node: row.node, pick: row.pick, save: row.save, savable: row.savable,
+             wanted: row.wanted, setThumb: row.setThumb };
   });
+  fetchThumbs(fresh);
   rows = fresh.concat(rows);
   if (STANDING && rows.length > STANDING_CAP) { rows = rows.slice(0, STANDING_CAP); }
 
@@ -801,7 +962,7 @@ const followTick = () => {
     scanInto(moved, (err) => {
       setStale(Boolean(err) && !following);
       if (err || rows.length) { return; }
-      statusText.textContent = "No images or videos here.";
+      statusText.textContent = t("nothingHere");
       countText = statusText.textContent;
     });
   });
@@ -839,16 +1000,32 @@ if (STANDING) {
   });
 
   checkFollow(() => {
-    statusText.textContent = "Scanning…";
+    statusText.textContent = t("scanning");
     followTick();
     setInterval(followTick, STANDING_INTERVAL);
   });
 } else {
-  scanInto(true, (err) => {
-    if (rows.length) { return; }
-    statusText.textContent = err
-      ? "This page cannot be scanned."
-      : "No images or videos on this page.";
-    countText = statusText.textContent;
-  });
+  const begin = () => {
+    scanInto(true, (err) => {
+      if (rows.length) { return; }
+      statusText.textContent = err
+        ? t("cannotScan")
+        : t("nothingOnPage");
+      countText = statusText.textContent;
+    });
+  };
+  if (ANDROID) {
+    // Which kind of tab this is has to be known before the first row is built.
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      void chrome.runtime.lastError;
+      const tab = tabs && tabs[0];
+      if (tab && typeof tab.kakoWg === "string") {
+        safeLinks = true;
+        direct = tab.kakoWg === "";
+      }
+      begin();
+    });
+  } else {
+    begin();
+  }
 }
