@@ -38,7 +38,9 @@
     let last = null;
     for (const credentials of ["include", "omit"]) {
       try {
-        const res = await fetch(url, { credentials: credentials });
+        // Named outright: a fetch from an injected script carries no Referer by itself, and a
+        // CDN that guards against hotlinking answers only the page it knows.
+        const res = await fetch(url, { credentials: credentials, referrer: location.href });
         if (res.ok) { return res; }
         last = new Error(`${res.status} on ${url.slice(0, 80)}`);
       } catch (e) {
@@ -105,6 +107,8 @@
       });
       pump();
     },
+    // What was refused may be allowed now: the add-on has been given leave to read more.
+    forget() { asked.clear(); },
     // Everything finished since the last call, and how much is still to come.
     collect() {
       const done = {};

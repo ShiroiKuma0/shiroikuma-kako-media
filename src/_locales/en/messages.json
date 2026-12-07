@@ -166,5 +166,17 @@
   },
   "countEmbedded": {
     "message": "$1 embedded"
+  },
+  "readsSome": {
+    "message": "Files kept on another site may stay unread."
+  },
+  "readEvery": {
+    "message": "allow every site"
+  },
+  "readsEvery": {
+    "message": "May read files on every site."
+  },
+  "stopReading": {
+    "message": "withdraw"
   }
 }

@@ -399,3 +399,30 @@ html.standing #mediaItems {
   max-height: none;
   height: 100%;
 }
+
+/* ---- Android --------------------------------------------------------------------------------
+   Firefox for Android shows a toolbar popup as a full page, not as a box: there is no 600px cap,
+   and a 600px body leaves a blank margin beside it and a blank screen below the 2.50 rows. So,
+   like the standing window, the list takes whatever the screen has. */
+
+html.android,
+html.android body {
+  height: 100%;
+}
+
+html.android body {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: auto;
+}
+
+html.android #mediaList {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+html.android #mediaItems {
+  max-height: none;
+  height: 100%;
+}

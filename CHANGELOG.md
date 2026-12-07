@@ -3,6 +3,53 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
+## 白い熊 Media 1.0.1.21 — 2026-12-07
+
+Android: the list fills the screen, previews and downloads get past a CDN that guards against
+hotlinking, and one optional permission lets the add-on read what the page may only show.
+
+Built on 1.0.1.17. The versions 1.0.1.19 and 1.0.1.20 between them were signed for testing on the
+phone and not released; this version carries all of their changes.
+
+### Android
+
+- **The list fills the screen.** Firefox for Android shows the add-on as a full page, and it still
+  drew its 600px desktop box with two and a half rows. It now takes the full width, and the list
+  runs down to the footer.
+- **`allow every site`, once, for the previews a page may only show.** A picture on another site's
+  server that sends no CORS headers can be displayed by a page and read by nothing in it. With the
+  optional all-sites permission the add-on's script inside the page reads it — as the page's own
+  request: its cookies, its Referer, and on a WireGuard tab its tunnel. A line under the status
+  says which state is in force and carries the button; `withdraw` hands the permission back.
+  Never asked for at install time, and never on the desktop popup.
+- **Fixed: rows below the first few said `no preview`.** Previews used to be fetched for the newest
+  24 rows only, and that count included the rows hidden as furniture — on a page with sixty small
+  pictures the visible rows went without. A preview is now fetched when its row comes near the
+  screen: a hidden row asks for nothing, a row scrolled to asks then.
+- **Where the browser keeps the popup's own requests in the tab's context** (白い熊 火狐 from
+  161.0.1+015), a preview the page could not read is tried by the popup itself as a last resort.
+- **The footer names the tunnel**: `· WG <profile>` on a WireGuard tab.
+
+### Downloads
+
+- **Fixed: downloads from a CDN that guards against hotlinking failed.** A download handed to the
+  browser now names the tab's address as `Referer` — on the desktop too. A browser that refuses
+  the header is asked again without it.
+- **The fetch inside the page names the page as Referer as well.** A request from an injected
+  script carries none by itself.
+
+### Under it
+
+- Four more strings, in English and Japanese: 60 keys each.
+- Proven with a test add-on in headless Firefox: with the all-sites permission an injected script
+  reads a cross-origin file sent without CORS headers, even one marked
+  `Cross-Origin-Resource-Policy: same-site`; without it the same fetch fails.
+- The desktop popup is re-measured and unchanged:
+  `chrome=167 list=433 row=173 rows=2.50 status=29 listTop=100`.
+- On the phone: the full-screen layout, the tunnel name, downloads with Referer and the permission
+  were seen working on a WireGuard tab; the fetch-when-near change was not yet confirmed there at
+  the time of release.
+
 ## 白い熊 Media 1.0.1.17 — 2026-12-07
 
 Downloads work on Android, the add-on stays inside a WireGuard tab's tunnel, the popup speaks

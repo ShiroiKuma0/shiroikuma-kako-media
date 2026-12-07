@@ -166,5 +166,17 @@
   },
   "countEmbedded": {
     "message": "埋め込み $1 件"
+  },
+  "readsSome": {
+    "message": "別サイトにあるファイルは読み取れないことがあります。"
+  },
+  "readEvery": {
+    "message": "全サイトを許可"
+  },
+  "readsEvery": {
+    "message": "全サイトのファイルを読み取れます。"
+  },
+  "stopReading": {
+    "message": "許可を取り消す"
   }
 }

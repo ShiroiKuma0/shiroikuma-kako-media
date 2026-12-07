@@ -9,7 +9,7 @@
 A personal fork of *Media Downloader*, a small add-on Mozilla has since removed from
 addons.mozilla.org, carrying its own add-on ID and its own black-and-yellow identity.
 
-📥 **Latest release: [`1.0.1.17`](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases/latest)**
+📥 **Latest release: [`1.0.1.21`](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases/latest)**
 — a Mozilla-signed `.xpi` that installs in any Firefox, including stock release builds.
 [All releases »](https://github.com/ShiroiKuma0/shiroikuma-kako-media/releases)
 
@@ -78,9 +78,10 @@ Two, and a third that is never asked for unless you ask for it.
 until you navigate away; and `downloads`, which is what the pill needs — `<a download>` works only
 same-origin, so there is no way to save a CDN-hosted file without it.
 
-`<all_urls>` is declared **optional**. Installing asks for nothing of the sort; the only thing that
-ever requests it is the **follow every site** button inside the keep-open window, and unticking
-**keep open** hands it back. Nothing is sent anywhere, ever, and the manifest declares
+`<all_urls>` is declared **optional**. Installing asks for nothing of the sort. On the desktop the
+only thing that ever requests it is the **follow every site** button inside the keep-open window,
+and unticking **keep open** hands it back. On Android it is the **allow every site** button on the
+add-on's page, and **withdraw** hands it back. Nothing is sent anywhere, ever, and the manifest declares
 `data_collection_permissions: none`.
 
 ## What this fork changes
@@ -123,14 +124,21 @@ so a file is fetched by the page and saved through a link there; the downloads A
 last resort, for a file on another origin whose server sends no CORS headers, and it is given
 twelve seconds before the pill says "failed" rather than "saving…" for ever.
 
+The popup is a full page there, and the list fills it. A file on another site's server that sends
+no CORS headers can be shown by a page but read by nothing in it — so such previews stay empty
+until you press **allow every site**, once. With that permission the add-on's script reads the
+file as the page's own request, with the page's cookies and Referer, which is what a CDN that
+guards against hotlinking insists on. A preview is fetched when its row comes near the screen.
+
 ### 🛡 It stays inside a WireGuard tab's tunnel
 
 A WireGuard tab of 白い熊 火狐 sends its requests through its tunnel — and a request made by an
 add-on's popup is not the tab's: it would leave beside the tunnel, with another cookie jar. So on
 such a tab nothing is loaded by the popup. A preview the page cannot snapshot is fetched by the
 page, a download is the page's own request, and the thumbnail opens its full-size tab from the
-page, which keeps it in the same tunnel. What no page can read — a file on another origin without
-CORS headers — shows "no preview" instead of being fetched in the open.
+page, which keeps it in the same tunnel. What the page may not read — a file on another origin
+without CORS headers — is read by the add-on's script inside the page once **allow every site** is
+granted, still as the tab's own request. The footer names the tunnel the tab is in.
 
 ### 🔗 It shows what is embedded from elsewhere
 

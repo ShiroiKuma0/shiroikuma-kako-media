@@ -147,6 +147,17 @@ automatically, and raising it from the popup would mean the doorhanger destroyin
 waiting on the answer. Do not promote it to `permissions`, and do not move the request into the
 popup.
 
+**On Android the same permission is asked for by the popup, and there it means something else**
+(白い熊, 2026-12-08, after loyalfans' CDN refused both the popup's own `<img>` and the browser's
+download). The popup is a full page there, so a prompt does not destroy it, and there is no
+standing window to ask from. Holding `<all_urls>` lets `page.js` — the add-on's script inside the
+page — read a file on another origin that sends no CORS headers, as the page's own request: the
+tab's tunnel, cookies, and Referer. Proven in headless Firefox with a real extension: with the
+permission the fetch succeeds even against `Cross-Origin-Resource-Policy: same-site`, without it
+it is a NetworkError. The `#follow` bar carries it on Android (`readsSome` / `readEvery` /
+`readsEvery` / `stopReading`); with it granted `direct` is false, so the page is asked first on
+every tab. Still never at install time, and still never from the desktop popup.
+
 Without it the standing window still works. `activeTab` is granted to the **extension** for that
 tab, not to the page that asked for it, so it travels to the detached window and holds until the
 tab navigates — a feed that appends as you scroll keeps updating, and a navigation is what breaks
@@ -230,6 +241,11 @@ popup-side load back on Android "because it worked on ordinary tabs".
 
 What nothing in a page can do: read a cross-origin file whose server sends no CORS headers. Those
 previews stay empty on a WireGuard tab, and those downloads depend on the browser's delegate.
+
+**A fetch from an injected script sends no Referer by itself** — measured, not assumed — so
+`page.js` names `location.href` as `referrer`, and `saveByApi` hands the page's address to
+`downloads.download` as a `Referer` header (the one such header Firefox lets an add-on set; a
+refusal is retried without it). A CDN guarding against hotlinking answers nothing else.
 
 `fetch` tries `credentials: "include"` first and `"omit"` second, in that order on purpose: the
 first is the request the page itself made, and a CDN answering `Access-Control-Allow-Origin: *`

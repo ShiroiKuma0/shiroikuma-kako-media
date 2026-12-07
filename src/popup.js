@@ -36,6 +36,14 @@ const ANDROID = navigator.userAgent.indexOf("Android") !== -1;
 // then the worst is assumed. Both are settled before the first scan (see the bottom of the file).
 let direct = !ANDROID;
 let safeLinks = !ANDROID;
+// The same promise covers a load the popup makes itself: with the key present its own session
+// carries the context of the tab underneath, so an <img> of its own leaves through that tab's
+// tunnel. On a WireGuard tab the page is still asked first — its request has the page's cookies
+// and Referer — and the popup's own load is what is left when the page may not read the file.
+let ownLoads = !ANDROID;
+// On Android the popup is not a popup: the browser shows it as a full page, so the 600px box and
+// the 2.50-row solve mean nothing there, and the list takes the whole screen.
+if (ANDROID) { document.documentElement.classList.add("android"); }
 
 // Following a page ACROSS a navigation is the one thing activeTab cannot do: the grant is dropped
 // the moment the tab loads something else. Declared optional, never required, so a fresh install
@@ -493,10 +501,11 @@ const saveStream = (item, pill) => {
 
 /* ---- fetched in the page: previews and files ------------------------------------------------ */
 
-// Only the newest few, as in the scan, and for the same reason.
-const THUMB_CAP = 24;
 const thumbWaiters = new Map();
 let thumbPolling = false;
+// How many answers in a row said that nothing is left to come while rows were still waiting. One
+// such answer can simply have crossed a new request on its way; two cannot.
+let thumbIdle = 0;
 
 const failThumbs = () => {
   thumbWaiters.forEach((list) => { list.forEach((set) => { set(null); }); });
@@ -513,22 +522,16 @@ const pollThumbs = () => {
       (thumbWaiters.get(url) || []).forEach((set) => { set(answer.done[url]); });
       thumbWaiters.delete(url);
     });
-    if (answer.pending === 0 || thumbWaiters.size === 0) { failThumbs(); return; }
+    if (thumbWaiters.size === 0) { thumbPolling = false; return; }
+    thumbIdle = answer.pending === 0 ? thumbIdle + 1 : 0;
+    if (thumbIdle >= 2) { failThumbs(); return; }
     setTimeout(pollThumbs, 400);
   });
 };
 
-// `fresh` is newest first. Each row that has no preview and may not load one itself says which
-// URL would do (`wanted`); page.js fetches those as the page and the row is filled in when its
-// answer arrives.
-const fetchThumbs = (fresh) => {
-  const asking = [];
-  fresh.forEach((row) => {
-    if (!row.wanted) { return; }
-    if (asking.length >= THUMB_CAP) { row.setThumb(null); return; }
-    asking.push(row);
-  });
-  if (!asking.length) { return; }
+// Each row that has no preview and may not load one itself says which URL would do (`wanted`);
+// page.js fetches those as the page and the row is filled in when its answer arrives.
+const askThumbs = (asking) => {
   const giveUp = () => { asking.forEach((row) => { row.setThumb(null); }); };
   inject({ file: "page.js" }, () => {
     if (chrome.runtime.lastError) { giveUp(); return; }
@@ -539,8 +542,35 @@ const fetchThumbs = (fresh) => {
         if (!thumbWaiters.has(row.wanted)) { thumbWaiters.set(row.wanted, []); }
         thumbWaiters.get(row.wanted).push(row.setThumb);
       });
+      thumbIdle = 0;
       if (!thumbPolling) { thumbPolling = true; pollThumbs(); }
     });
+  });
+};
+
+// A preview is fetched when its row comes near the screen, and not before. There used to be a cap
+// instead — the newest 24 — and it counted the rows that are hidden as furniture, so on a page
+// with sixty small pictures most of the cap was spent on rows nobody saw and the visible ones
+// below the first few said "no preview". Now a hidden row asks for nothing, a row scrolled to asks
+// then, and a long page costs only what is looked at.
+const thumbRows = new Map();
+const thumbSeen = new IntersectionObserver((entries) => {
+  const batch = [];
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) { return; }
+    const row = thumbRows.get(entry.target);
+    thumbRows.delete(entry.target);
+    thumbSeen.unobserve(entry.target);
+    if (row) { batch.push(row); }
+  });
+  if (batch.length) { askThumbs(batch); }
+}, { rootMargin: "600px" });
+
+const fetchThumbs = (fresh) => {
+  fresh.forEach((row) => {
+    if (!row.wanted) { return; }
+    thumbRows.set(row.node, row);
+    thumbSeen.observe(row.node);
   });
 };
 
@@ -561,7 +591,7 @@ const saveByApi = (item, pill, why) => {
       pill.disabled = false;
     }, API_TIMEOUT);
   }
-  chrome.downloads.download(opts, (id) => {
+  const answer = (id) => {
     // An answer that comes after the timeout is still the answer.
     if (timer !== null) { clearTimeout(timer); timer = null; }
     if (chrome.runtime.lastError || id === undefined) {
@@ -572,6 +602,27 @@ const saveByApi = (item, pill, why) => {
       pill.textContent = t("saved");
       pill.title = "";
       pill.disabled = true;
+    }
+  };
+  // The browser's own download knows nothing of the page it was asked from, and a CDN that guards
+  // against hotlinking answers only the page it knows — so the page is named as Referer, the one
+  // header of that kind Firefox lets an add-on set. A browser that refuses the header is asked
+  // again without it.
+  inject({ code: "location.href" }, (results) => {
+    void chrome.runtime.lastError;
+    const page = results && typeof results[0] === "string" ? results[0] : "";
+    if (!/^https?:/.test(page)) { chrome.downloads.download(opts, answer); return; }
+    const withReferer = Object.assign({ headers: [{ name: "Referer", value: page }] }, opts);
+    try {
+      chrome.downloads.download(withReferer, (id) => {
+        if (chrome.runtime.lastError && id === undefined) {
+          chrome.downloads.download(opts, answer);
+          return;
+        }
+        answer(id);
+      });
+    } catch (e) {
+      chrome.downloads.download(opts, answer);
     }
   });
 };
@@ -681,7 +732,11 @@ const buildRow = (item) => {
     thumbLink.appendChild(wanted ? placeholder("…") : noShot());
   }
   const setThumb = (data) => {
-    if (data) { showShot(data); } else { thumbLink.replaceChildren(noShot()); }
+    if (data) { showShot(data); return; }
+    // The page could not read it. Where the popup's own request stays in the tab's context, try
+    // that: an <img> needs no CORS headers. A refusal ends in "no preview" (see showShot).
+    if (ownLoads && wanted) { showShot(wanted); return; }
+    thumbLink.replaceChildren(noShot());
   };
   shot.appendChild(thumbLink);
 
@@ -1088,6 +1143,42 @@ if (STANDING) {
       countText = statusText.textContent;
     });
   };
+  // Android only. A file on another site's server, sent without CORS headers, can be shown by the
+  // page and read by nothing in it — unless the add-on holds the permission for that site, in
+  // which case page.js, being the add-on's script, may read it as the page's own request: the
+  // tab's tunnel, its cookies, its Referer. That is the same optional <all_urls> the standing
+  // window asks for on the desktop, and it is asked for here the same way: by a button, once,
+  // never at install time. Without it everything works as far as the sites allow.
+  let reads = false;
+  const showReads = () => {
+    followText.textContent = reads ? t("readsEvery") : t("readsSome");
+    followButton.textContent = reads ? t("stopReading") : t("readEvery");
+  };
+  const checkReads = (after) => {
+    if (!chrome.permissions) { after(); return; }
+    chrome.permissions.contains(FOLLOW, (has) => {
+      void chrome.runtime.lastError;
+      reads = Boolean(has);
+      // With it the page is asked first even on an ordinary tab: its request carries the Referer
+      // and the cookies that an <img> of the popup's own cannot.
+      if (reads) { direct = false; }
+      follow.hidden = false;
+      showReads();
+      after();
+    });
+  };
+  if (ANDROID && chrome.permissions) {
+    followButton.addEventListener("click", () => {
+      const settled = () => {
+        void chrome.runtime.lastError;
+        // What page.js already tried and failed at is worth trying again now, and not otherwise.
+        inject({ code: "window.__skPage && window.__skPage.forget && window.__skPage.forget()" },
+          () => { void chrome.runtime.lastError; checkReads(begin); });
+      };
+      if (reads) { chrome.permissions.remove(FOLLOW, settled); }
+      else { chrome.permissions.request(FOLLOW, settled); }
+    });
+  }
   if (ANDROID) {
     // Which kind of tab this is has to be known before the first row is built.
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -1095,9 +1186,15 @@ if (STANDING) {
       const tab = tabs && tabs[0];
       if (tab && typeof tab.kakoWg === "string") {
         safeLinks = true;
+        ownLoads = true;
         direct = tab.kakoWg === "";
+        // Say which tunnel this is, beside the version: it is the one thing here that cannot be
+        // seen any other way.
+        if (tab.kakoWg) {
+          document.getElementById("version").textContent += ` · WG ${tab.kakoWg}`;
+        }
       }
-      begin();
+      checkReads(begin);
     });
   } else {
     begin();
