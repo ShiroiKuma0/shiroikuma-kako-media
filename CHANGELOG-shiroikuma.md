@@ -3,7 +3,17 @@
 Upstream published none — its single version was uploaded once and never described — so this file
 is ours alone, newest first.
 
-## 白い熊 Media 1.0.1.21 — 2026-12-07
+## Unreleased
+
+### 白い熊 Media
+
+- **The build never overwrites an artefact.** `tools/build-fork.mjs` stops before packaging when
+  the `.xpi` it would write already exists in `~/tmp`.
+- **The changelog is `CHANGELOG-shiroikuma.md`**, its sections headed by the bare version.
+
+## 1.0.1.21 — 2026-12-07
+
+### 白い熊 Media
 
 Android: the list fills the screen, previews and downloads get past a CDN that guards against
 hotlinking, and one optional permission lets the add-on read what the page may only show.
@@ -11,7 +21,7 @@ hotlinking, and one optional permission lets the add-on read what the page may o
 Built on 1.0.1.17. The versions 1.0.1.19 and 1.0.1.20 between them were signed for testing on the
 phone and not released; this version carries all of their changes.
 
-### Android
+#### Android
 
 - **The list fills the screen.** Firefox for Android shows the add-on as a full page, and it still
   drew its 600px desktop box with two and a half rows. It now takes the full width, and the list
@@ -30,7 +40,7 @@ phone and not released; this version carries all of their changes.
   161.0.1+015), a preview the page could not read is tried by the popup itself as a last resort.
 - **The footer names the tunnel**: `· WG <profile>` on a WireGuard tab.
 
-### Downloads
+#### Downloads
 
 - **Fixed: downloads from a CDN that guards against hotlinking failed.** A download handed to the
   browser now names the tab's address as `Referer` — on the desktop too. A browser that refuses
@@ -38,7 +48,7 @@ phone and not released; this version carries all of their changes.
 - **The fetch inside the page names the page as Referer as well.** A request from an injected
   script carries none by itself.
 
-### Under it
+#### Under it
 
 - Four more strings, in English and Japanese: 60 keys each.
 - Proven with a test add-on in headless Firefox: with the all-sites permission an injected script
@@ -50,7 +60,9 @@ phone and not released; this version carries all of their changes.
   were seen working on a WireGuard tab; the fetch-when-near change was not yet confirmed there at
   the time of release.
 
-## 白い熊 Media 1.0.1.17 — 2026-12-07
+## 1.0.1.17 — 2026-12-07
+
+### 白い熊 Media
 
 Downloads work on Android, the add-on stays inside a WireGuard tab's tunnel, the popup speaks
 Japanese, and what a page embeds from another site is listed too.
@@ -58,7 +70,7 @@ Japanese, and what a page embeds from another site is listed too.
 A version 1.0.1.15 with the first three of these was submitted for signing and withdrawn before it
 was signed; it was never released, and this version carries all of it.
 
-### Downloads on Android
+#### Downloads on Android
 
 - **Fixed: the pill sat on `saving…` for ever, on every site.** Firefox for Android accepts a
   `downloads.download` call and never answers it — GeckoView parks the request when the app
@@ -72,7 +84,7 @@ was signed; it was never released, and this version carries all of it.
 - A bulk download takes the same path, row by row. The desktop is unchanged: files go straight to
   the downloads panel as before.
 
-### Inside a WireGuard tab's tunnel
+#### Inside a WireGuard tab's tunnel
 
 - **Fixed: on a WireGuard tab of 白い熊 火狐 many rows showed `no preview`.** Such a tab is a
   session context, and the browser routes by the context of each request. A request the popup made
@@ -93,7 +105,7 @@ was signed; it was never released, and this version carries all of it.
 - The fetch asks with the page's cookies first and anonymously second: a CDN that answers
   `Access-Control-Allow-Origin: *` refuses the first by rule.
 
-### English and Japanese
+#### English and Japanese
 
 - **Every string of the popup is translated** — pills, counts, the status line, the follow bar,
   tooltips and failure reasons: 56 keys in `_locales/en` and `_locales/ja`, following the
@@ -101,7 +113,7 @@ was signed; it was never released, and this version carries all of it.
 - `stream.js` runs in the page and cannot translate, so its two own errors travel as codes and are
   worded by the popup.
 
-### Embedded from elsewhere
+#### Embedded from elsewhere
 
 - **A frame from another site gets a row of its own.** A film that plays in a YouTube or Vimeo
   player is not in the page — it is that site's document in a frame, and the scan found no
@@ -123,7 +135,7 @@ was signed; it was never released, and this version carries all of it.
   of the tab underneath (白い熊 火狐 from 161.0.1+015), and through the page otherwise.
 - A player that a page inserts only once its own play button is pressed is listed from then on.
 
-### Under it
+#### Under it
 
 - 56 strings in each language.
 - The geometry is re-measured in both languages and unchanged:
@@ -133,12 +145,14 @@ was signed; it was never released, and this version carries all of it.
   simulation in headless Firefox, with an Android user agent and a downloads API that never
   answers.
 
-## 白い熊 Media 1.0.1.13 — 2026-08-25
+## 1.0.1.13 — 2026-08-25
+
+### 白い熊 Media
 
 Two things you could not do before: take more than one file at a time, and keep the list up while
 you browse the page underneath it.
 
-### Take several at once
+#### Take several at once
 
 - **A tick box leads every row.** Tick as many as you like and the status line becomes
   `3 of 12 selected · all · download 3`, which fetches the lot in one press. An **all** button
@@ -156,7 +170,7 @@ you browse the page underneath it.
   already running. Every stream save now goes through a queue — which is also the only way a bulk
   download could include streamed video at all.
 
-### The list can stay open
+#### The list can stay open
 
 - **A `keep open` tick at the top left** hands the list to a window of its own. Firefox destroys a
   popup the instant the window loses focus, which makes it a poor thing to consult while you are
@@ -171,7 +185,7 @@ you browse the page underneath it.
 - **The list resets when the tab moves to another page**, rather than silting up with media from
   somewhere you are no longer looking. It keeps at most 200 rows.
 
-### Following, and the permission it costs
+#### Following, and the permission it costs
 
 - **`<all_urls>` is declared optional and is never required.** Installing asks for exactly what it
   always did: `activeTab` and `downloads`.
@@ -190,7 +204,7 @@ you browse the page underneath it.
   WebExtension API grants always-on-top either, so against a maximised browser the window sits
   behind it.
 
-### Under it
+#### Under it
 
 - **`#status` is pinned at 29px** now that it carries the bulk bar, so nothing put in it can ever
   push the list down again. The geometry is unchanged and re-measured:
@@ -205,9 +219,11 @@ you browse the page underneath it.
   `[hidden] { display: none }`, so on a page that could not be scanned the sort buttons showed
   anyway.
 
-## 白い熊 Media 1.0.1.11 — 2026-08-22
+## 1.0.1.11 — 2026-08-22
 
-### Streamed video can be saved
+### 白い熊 Media
+
+#### Streamed video can be saved
 
 A video delivered by MSE or HLS never gives the browser a file: the page fetches hundreds of
 segments, stitches them in JavaScript and hands the element a `blob:` URL that means nothing
@@ -229,19 +245,21 @@ outside that page. Those rows used to be dead.
 - The pill reports progress as a percentage as segments arrive.
 - **Not covered:** DASH is recognised and shown but not stitched, and DRM is out of reach.
 
-### The page's own furniture is out of the way
+#### The page's own furniture is out of the way
 
 - Placeholder SVGs (`data:image/svg+xml`, the grey box drawn while a real image loads) and anything
   under 160×160 (avatars, sprites, tracking pixels) are marked as furniture and hidden.
 - **Nothing is discarded** — a `show all` button beside `largest` brings them back, and the status
   line always says how many are hidden. On a message page this turned 20 rows into 3.
 
-## 白い熊 Media 1.0.1.9 — 2026-08-22
+## 1.0.1.9 — 2026-08-22
+
+### 白い熊 Media
 
 The first release, built on *Media Downloader* 1.0 (the last and only version of it, uploaded to
 AMO 2024-12-15 and since disabled by Mozilla).
 
-### Identity
+#### Identity
 
 - Add-on ID `media@shiroikuma`, permanently ours, so this installs beside the original rather than
   replacing it.
@@ -249,7 +267,7 @@ AMO 2024-12-15 and since disabled by Mozilla).
   repository. Upstream carried no links of any kind.
 - The popup prints its own running version in the footer.
 
-### Detection — it finds what upstream could not
+#### Detection — it finds what upstream could not
 
 - **`srcset` candidates.** An `<img>` advertising 400w / 800w / 2400w handed back the 400w
   thumbnail the layout asked for. The widest `w` now wins, then the densest `x`.
@@ -271,7 +289,7 @@ AMO 2024-12-15 and since disabled by Mozilla).
 - **Relative URLs** resolve against `document.baseURI`; previously they could not be opened at all.
 - Duplicate URLs collapse to one row.
 
-### Thumbnails and downloads
+#### Thumbnails and downloads
 
 - Every row is a **121 px preview** with a **download** pill under it; the thumbnail itself opens
   the media full size in a new tab.
@@ -283,7 +301,7 @@ AMO 2024-12-15 and since disabled by Mozilla).
 - A `blob:`-only video shows a disabled **no file** pill: that URL belongs to the page's origin and
   there is nothing behind it to fetch.
 
-### Interface
+#### Interface
 
 - **Scans on open.** Upstream opened to a *Scan for Media* button and did nothing until pressed.
 - **Newest first.** Upstream listed media in document order, putting whatever loaded last at the
@@ -298,14 +316,14 @@ AMO 2024-12-15 and since disabled by Mozilla).
 - A modal `alert()` on an empty page is replaced by an inline line, and a privileged page
   (`about:*`, `view-source:`) reports instead of throwing.
 
-### Theming
+#### Theming
 
 - Pure yellow `#FFFF00` on black throughout, replacing upstream's grey-on-off-white sheet outright
   rather than overriding it. `color-scheme: dark` so controls and the scrollbar match.
 - A black-and-yellow icon in seven sizes, measured off upstream's 48×48 raster — too small and too
   gradient-heavy for potrace — and drawn as an open 4-unit line. Upstream shipped one 48 px PNG.
 
-### Packaging
+#### Packaging
 
 - `browser_specific_settings.gecko_android` declared, so the popup opens from the toolbar on
   Android as it does on the desktop.
