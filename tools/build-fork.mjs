@@ -59,6 +59,10 @@ if (!Number.isInteger(build) || build < 0) {
 
 const version = `${base}.${build}`;
 
+// Checked before anything is packaged: a signing that cannot be delivered still spends the number.
+const out = path.join(OUT_DIR, `shiroikuma-kako-media_${version}${SIGN ? '' : '-unsigned'}.xpi`);
+if (fs.existsSync(out)) { die(`${out} already exists — a build never overwrites an older artefact`); }
+
 const run = (cmd, args, opts) => execFileSync(cmd, args, {cwd: ROOT, stdio: 'inherit', ...opts});
 
 console.log(`\n=== 白い熊 Media ${version}  (base ${base}, build ${build}) ===\n`);
@@ -115,8 +119,7 @@ if (SIGN) {
 if (!packaged) { die(`web-ext produced nothing in ${ARTIFACTS}`); }
 
 fs.mkdirSync(OUT_DIR, {recursive: true});
-const out = path.join(OUT_DIR, `shiroikuma-kako-media_${version}${SIGN ? '' : '-unsigned'}.xpi`);
-fs.copyFileSync(path.join(ARTIFACTS, packaged), out);
+fs.copyFileSync(path.join(ARTIFACTS, packaged), out, fs.constants.COPYFILE_EXCL);
 
 fs.writeFileSync(PROPS, props.replace(/^BUILD_NUMBER\s*=\s*\d+\s*$/m, `BUILD_NUMBER=${build + 1}`));
 
