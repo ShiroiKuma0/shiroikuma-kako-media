@@ -18,17 +18,20 @@ no copy of its code. Mozilla has since **disabled** it — listing, download and
 404, and the AMO API answers `is_disabled_by_mozilla: true`. It is *not* blocklisted, so installed
 copies still run.
 
-So: **there is no `upstream` remote, no rebase, no `/upstream-new-version`, no sync.** `master`
+So: **there is no `upstream` remote, no rebase, no sync** — the global “up” says so and ends. `master`
 holds the add-on unpacked verbatim from the last surviving artefact and will never move again.
 
 | Ref          | Role                                                                                | Update mode                                     |
 | ------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `origin`     | `git@github.com:ShiroiKuma0/shiroikuma-kako-media.git` — our fork, push here        | `git push` (only on 白い熊's explicit go-ahead) |
+| `origin`     | `git@github.com:ShiroiKuma0/shiroikuma-kako-media.git` — our fork, push here        | `git push`, through the global “c”             |
 | `master`     | one commit: upstream 1.0 unpacked verbatim. **Frozen. Never develop here**          | never                                           |
 | **`custom`** | **all fork work.** This is the working branch and GitHub's default branch           | ordinary commits, no rebasing                   |
 
 Because `custom` never rebases, `git push origin custom` is a plain fast-forward — the
 `--force-with-lease` the sister forks need does not apply here.
+
+**Sync, commit and release are the global skills “up”, “c”, “p”**, with this repository's facts in
+the sheet `~/.claude/skills/up/repos/shiroikuma-kako-media.md`.
 
 The provenance, if it is ever questioned: the base XPI is SHA-256
 `1bbe2fe7b9de0e1acf5d72a0adbd3ff4968c72b6c9f3a7421a0642ec8dd79d0b`, byte-identical to the copy the
@@ -324,12 +327,10 @@ any Firefox, including stock release builds, without being published or reviewed
   passes them through the environment for exactly that reason.
 - Bump the version on every upload; AMO rejects a version it has already seen.
 - Expect slowness: on the sister forks AMO's *approval* — which is what produces the signature —
-  has taken about 40 minutes, longer than web-ext waits even at the raised 30-minute timeout.
+  has taken about 40 minutes, which is why `--approval-timeout` is a full hour.
 
 ## HARD RULES
 
-- **Never `git push` without 白い熊's explicit go-ahead.** Build, let them test, and push only on
-  "Push".
 - **Never `git commit --amend` on published history.**
 - **No Claude/Anthropic attribution** in commits, PRs, the README, the changelog or release notes.
   End commit messages at the last line of the body. (Global rule: `~/.claude/CLAUDE.md`.)
